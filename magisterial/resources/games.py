@@ -24,12 +24,40 @@ class Games:
         date_to: Optional[str] = None,
         status: Optional[str] = None,
         region: Optional[str] = None,
+        opponent_id: Optional[str] = None,
+        home_team_id: Optional[str] = None,
+        away_team_id: Optional[str] = None,
+        winner_team_id: Optional[str] = None,
+        status_not: Optional[str] = None,
+        game_date_min: Optional[str] = None,
+        game_date_max: Optional[str] = None,
+        conference: Optional[str] = None,
+        conference_game: Optional[bool] = None,
+        neutral_site: Optional[bool] = None,
+        venue: Optional[str] = None,
+        location: Optional[str] = None,
+        attendance_min: Optional[int] = None,
+        attendance_max: Optional[int] = None,
+        home_score_min: Optional[int] = None,
+        home_score_max: Optional[int] = None,
+        away_score_min: Optional[int] = None,
+        away_score_max: Optional[int] = None,
+        has_boxscore: Optional[bool] = None,
+        sort_by: Optional[str] = None,
+        sort_order: Optional[str] = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
     ) -> SyncPage[GameFixture]:
-        """Games in a sport/division scope, filterable by team, season, date
-        range, and status ('scheduled' | 'final' | 'postponed' | 'cancelled'
-        | 'forfeit')."""
+        """Games in a sport/division scope, newest first by default.
+
+        Filter by team (`team_id`, with `opponent_id` for a head-to-head),
+        home, away or winning team, season, date range, status ('scheduled' |
+        'final' | 'postponed' | 'cancelled' | 'forfeit'), conference,
+        conference or neutral-site games, venue, location, attendance and
+        score ranges, and box-score availability. Id filters take one id or
+        several comma-separated. `sort_by`: 'game_date' (default) |
+        'attendance' | 'home_score' | 'away_score'; `sort_order`: 'ascending'
+        | 'descending' (default)."""
 
         def fetch(c: Optional[str]) -> SyncPage[GameFixture]:
             raw = self._client.request(
@@ -45,6 +73,27 @@ class Games:
                     "date_to": date_to,
                     "status": status,
                     "region": region,
+                    "opponent_id": opponent_id,
+                    "home_team_id": home_team_id,
+                    "away_team_id": away_team_id,
+                    "winner_team_id": winner_team_id,
+                    "status_not": status_not,
+                    "game_date_min": game_date_min,
+                    "game_date_max": game_date_max,
+                    "conference": conference,
+                    "conference_game": conference_game,
+                    "neutral_site": neutral_site,
+                    "venue": venue,
+                    "location": location,
+                    "attendance_min": attendance_min,
+                    "attendance_max": attendance_max,
+                    "home_score_min": home_score_min,
+                    "home_score_max": home_score_max,
+                    "away_score_min": away_score_min,
+                    "away_score_max": away_score_max,
+                    "has_boxscore": has_boxscore,
+                    "sort_by": sort_by,
+                    "sort_order": sort_order,
                     "limit": limit,
                     "cursor": c,
                 },
@@ -88,12 +137,40 @@ class AsyncGames:
         date_to: Optional[str] = None,
         status: Optional[str] = None,
         region: Optional[str] = None,
+        opponent_id: Optional[str] = None,
+        home_team_id: Optional[str] = None,
+        away_team_id: Optional[str] = None,
+        winner_team_id: Optional[str] = None,
+        status_not: Optional[str] = None,
+        game_date_min: Optional[str] = None,
+        game_date_max: Optional[str] = None,
+        conference: Optional[str] = None,
+        conference_game: Optional[bool] = None,
+        neutral_site: Optional[bool] = None,
+        venue: Optional[str] = None,
+        location: Optional[str] = None,
+        attendance_min: Optional[int] = None,
+        attendance_max: Optional[int] = None,
+        home_score_min: Optional[int] = None,
+        home_score_max: Optional[int] = None,
+        away_score_min: Optional[int] = None,
+        away_score_max: Optional[int] = None,
+        has_boxscore: Optional[bool] = None,
+        sort_by: Optional[str] = None,
+        sort_order: Optional[str] = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
     ) -> AsyncPage[GameFixture]:
-        """Games in a sport/division scope, filterable by team, season, date
-        range, and status ('scheduled' | 'final' | 'postponed' | 'cancelled'
-        | 'forfeit')."""
+        """Games in a sport/division scope, newest first by default.
+
+        Filter by team (`team_id`, with `opponent_id` for a head-to-head),
+        home, away or winning team, season, date range, status ('scheduled' |
+        'final' | 'postponed' | 'cancelled' | 'forfeit'), conference,
+        conference or neutral-site games, venue, location, attendance and
+        score ranges, and box-score availability. Id filters take one id or
+        several comma-separated. `sort_by`: 'game_date' (default) |
+        'attendance' | 'home_score' | 'away_score'; `sort_order`: 'ascending'
+        | 'descending' (default)."""
 
         async def fetch(c: Optional[str]) -> AsyncPage[GameFixture]:
             raw = await self._client.request(
@@ -109,6 +186,27 @@ class AsyncGames:
                     "date_to": date_to,
                     "status": status,
                     "region": region,
+                    "opponent_id": opponent_id,
+                    "home_team_id": home_team_id,
+                    "away_team_id": away_team_id,
+                    "winner_team_id": winner_team_id,
+                    "status_not": status_not,
+                    "game_date_min": game_date_min,
+                    "game_date_max": game_date_max,
+                    "conference": conference,
+                    "conference_game": conference_game,
+                    "neutral_site": neutral_site,
+                    "venue": venue,
+                    "location": location,
+                    "attendance_min": attendance_min,
+                    "attendance_max": attendance_max,
+                    "home_score_min": home_score_min,
+                    "home_score_max": home_score_max,
+                    "away_score_min": away_score_min,
+                    "away_score_max": away_score_max,
+                    "has_boxscore": has_boxscore,
+                    "sort_by": sort_by,
+                    "sort_order": sort_order,
                     "limit": limit,
                     "cursor": c,
                 },

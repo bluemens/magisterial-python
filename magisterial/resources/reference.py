@@ -19,31 +19,59 @@ class Reference:
         """Supported sports and the genders each carries."""
         return self._client.get_model("/v1/sports", SportListResponse)
 
-    def divisions(self) -> StringListResponse:
-        """Every public division value, e.g. D1, D1-FBS, NAIA, NJCAA-D1."""
-        return self._client.get_model("/v1/divisions", StringListResponse)
+    def divisions(
+        self, *, sport: Optional[str] = None, gender: Optional[str] = None
+    ) -> StringListResponse:
+        """Every public division value, e.g. D1, D1-FBS, NAIA, NJCAA-D1. With
+        `sport` (and optionally `gender`), only the divisions valid for it."""
+        return self._client.get_model(
+            "/v1/divisions", StringListResponse, sport=sport, gender=gender
+        )
 
     def conferences(
-        self, *, sport: str, division: str, gender: Optional[str] = None
+        self,
+        *,
+        sport: str,
+        division: str,
+        gender: Optional[str] = None,
+        q: Optional[str] = None,
     ) -> StringListResponse:
-        """Conferences present in one sport/division scope."""
+        """Conferences present in one sport/division scope; `q` is a
+        case-insensitive name contains."""
         return self._client.get_model(
             "/v1/conferences",
             StringListResponse,
             sport=sport,
             division=division,
             gender=gender,
+            q=q,
         )
 
-    def coverage(self) -> Dict[str, Any]:
-        """Data-coverage matrix: per sport/division/season counts."""
-        return self._client.request("GET", "/v1/coverage")
-
-    def filter_catalog(self, *, sport: Optional[str] = None) -> Dict[str, Any]:
-        """Queryable/sortable fields per sport (feeds players.search sort_by
-        and alert filter DSLs)."""
+    def coverage(
+        self,
+        *,
+        sport: Optional[str] = None,
+        gender: Optional[str] = None,
+        division: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Data-coverage matrix: per sport/division/season counts. `sport` and
+        `division` (comma-separated for any of) and `gender` narrow it."""
         return self._client.request(
-            "GET", "/v1/filters/catalog", params={"sport": sport}
+            "GET",
+            "/v1/coverage",
+            params={"sport": sport, "gender": gender, "division": division},
+        )
+
+    def filter_catalog(
+        self, *, sport: Optional[str] = None, gender: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Queryable/sortable fields per sport (feeds players.search sort_by
+        and alert filter DSLs). `gender` defaults to 'men' for a sport with
+        both, so pass 'women' for the women's side."""
+        return self._client.request(
+            "GET",
+            "/v1/filters/catalog",
+            params={"sport": sport, "gender": gender},
         )
 
 
@@ -78,31 +106,59 @@ class AsyncReference:
         """Supported sports and the genders each carries."""
         return await self._client.get_model("/v1/sports", SportListResponse)
 
-    async def divisions(self) -> StringListResponse:
-        """Every public division value, e.g. D1, D1-FBS, NAIA, NJCAA-D1."""
-        return await self._client.get_model("/v1/divisions", StringListResponse)
+    async def divisions(
+        self, *, sport: Optional[str] = None, gender: Optional[str] = None
+    ) -> StringListResponse:
+        """Every public division value, e.g. D1, D1-FBS, NAIA, NJCAA-D1. With
+        `sport` (and optionally `gender`), only the divisions valid for it."""
+        return await self._client.get_model(
+            "/v1/divisions", StringListResponse, sport=sport, gender=gender
+        )
 
     async def conferences(
-        self, *, sport: str, division: str, gender: Optional[str] = None
+        self,
+        *,
+        sport: str,
+        division: str,
+        gender: Optional[str] = None,
+        q: Optional[str] = None,
     ) -> StringListResponse:
-        """Conferences present in one sport/division scope."""
+        """Conferences present in one sport/division scope; `q` is a
+        case-insensitive name contains."""
         return await self._client.get_model(
             "/v1/conferences",
             StringListResponse,
             sport=sport,
             division=division,
             gender=gender,
+            q=q,
         )
 
-    async def coverage(self) -> Dict[str, Any]:
-        """Data-coverage matrix: per sport/division/season counts."""
-        return await self._client.request("GET", "/v1/coverage")
-
-    async def filter_catalog(self, *, sport: Optional[str] = None) -> Dict[str, Any]:
-        """Queryable/sortable fields per sport (feeds players.search sort_by
-        and alert filter DSLs)."""
+    async def coverage(
+        self,
+        *,
+        sport: Optional[str] = None,
+        gender: Optional[str] = None,
+        division: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Data-coverage matrix: per sport/division/season counts. `sport` and
+        `division` (comma-separated for any of) and `gender` narrow it."""
         return await self._client.request(
-            "GET", "/v1/filters/catalog", params={"sport": sport}
+            "GET",
+            "/v1/coverage",
+            params={"sport": sport, "gender": gender, "division": division},
+        )
+
+    async def filter_catalog(
+        self, *, sport: Optional[str] = None, gender: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Queryable/sortable fields per sport (feeds players.search sort_by
+        and alert filter DSLs). `gender` defaults to 'men' for a sport with
+        both, so pass 'women' for the women's side."""
+        return await self._client.request(
+            "GET",
+            "/v1/filters/catalog",
+            params={"sport": sport, "gender": gender},
         )
 
     async def regions(
