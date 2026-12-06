@@ -105,6 +105,7 @@ class Magisterial:
 
         from .resources.alerts import Alerts
         from .resources.athletes import Athletes
+        from .resources.coaches import Coaches
         from .resources.commitments import Commitments
         from .resources.exports import Exports
         from .resources.games import Games
@@ -126,6 +127,7 @@ class Magisterial:
         self.reference = Reference(self)
         self.players = Players(self)
         self.teams = Teams(self)
+        self.coaches = Coaches(self)
         self.schools = Schools(self)
         self.persons = Persons(self)
         self.movements = Movements(self)
@@ -237,6 +239,7 @@ class AsyncMagisterial:
 
         from .resources.alerts import AsyncAlerts
         from .resources.athletes import AsyncAthletes
+        from .resources.coaches import AsyncCoaches
         from .resources.commitments import AsyncCommitments
         from .resources.exports import AsyncExports
         from .resources.games import AsyncGames
@@ -258,6 +261,7 @@ class AsyncMagisterial:
         self.reference = AsyncReference(self)
         self.players = AsyncPlayers(self)
         self.teams = AsyncTeams(self)
+        self.coaches = AsyncCoaches(self)
         self.schools = AsyncSchools(self)
         self.persons = AsyncPersons(self)
         self.movements = AsyncMovements(self)

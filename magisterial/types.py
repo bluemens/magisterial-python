@@ -488,6 +488,14 @@ class ExportCreateRequest(BaseModel):
     standardized reading of `position` (JSONL arrays; in CSV a cell of compact
     JSON such as `["MID","FWD"]`, empty for a sport with no position vocabulary
     and `[]` where the sport has one and the published text names no value).
+
+    A players row is one athlete's season on one team. With `season`, the file
+    is that season's rosters: one row per roster membership, the athletes
+    GET /v1/teams/{id}/roster lists (players with no games included). Without
+    it, one row per player and season that a membership or a stat line backs.
+    `membership_source` ('roster', 'box_score', 'central_feed'; empty where no
+    membership backs the row) marks roster membership versus a box-score-only
+    record; it and `previous_school` end the header.
     """
 
     model_config = ConfigDict(
@@ -531,9 +539,14 @@ class ExportCreateRequest(BaseModel):
         description="Region filter (players/teams/coaches), e.g. 'NJCAA Region IV': the team's region in its newest season. GET /v1/regions lists them.",
         title="Region",
     )
+    school_id: str | None = Field(
+        None,
+        description="School filter (players/teams/coaches): comma-separated school ids (`school.id` on GET /v1/teams), up to 1,000. Every team of those schools in the sport and division scope.",
+        title="School Id",
+    )
     season: str | None = Field(
         None,
-        description="Season filter (championship year, e.g. '2025'). Coach exports also accept 'latest' for the latest staff season held per program.",
+        description="Season filter (championship year, e.g. '2025'). A players file is then that season's rosters, one row per roster membership. Coach exports also accept 'latest' for the latest staff season held per program.",
         title="Season",
     )
     sport: str = Field(
@@ -575,6 +588,11 @@ class ExportJobStatus(BaseModel):
         title="Billed Usd",
     )
     bytes: int | None = Field(None, description="Compressed file size.", title="Bytes")
+    changes_checkpoint: AwareDatetime | None = Field(
+        None,
+        description="Teams and coaches exports: when the job was created, the newest coaching-staff change recorded. Pass it as `since` to GET /v1/coaches/changes to receive every staff change the file may not hold. Null for other datasets.",
+        title="Changes Checkpoint",
+    )
     created_at: AwareDatetime | None = Field(None, title="Created At")
     dataset: str = Field(..., title="Dataset")
     download_expires_at: AwareDatetime | None = Field(
@@ -1051,7 +1069,11 @@ class GameFixture(BaseModel):
     game_date: str | None = Field(
         None, description="ISO date, e.g. '2025-10-18'.", title="Game Date"
     )
-    game_time: str | None = Field(None, title="Game Time")
+    game_time: str | None = Field(
+        None,
+        description="Start time as the school published it, usually local and usually without a time zone. Use `start_at` to compare or convert.",
+        title="Game Time",
+    )
     home_conference_record: str | None = Field(None, title="Home Conference Record")
     home_period_scores: Any = Field(
         None, description="Line score by period/segment.", title="Home Period Scores"
@@ -1076,6 +1098,11 @@ class GameFixture(BaseModel):
     )
     sport_path: str | None = Field(
         None, description="Gendered sport key, e.g. 'mens-soccer'.", title="Sport Path"
+    )
+    start_at: str | None = Field(
+        None,
+        description="Start instant (ISO 8601, UTC), read from `game_time` in the zone it names, else the home team's. Null when no start time has been published.",
+        title="Start At",
     )
     status: str | None = Field(
         None,
@@ -1904,6 +1931,11 @@ class MovementCounterpart(BaseModel):
     named a different school; never inferred from career history.
     """
 
+    coach_id: int | None = Field(
+        None,
+        description="Coaches only: the staff record at the other school that the move was confirmed to (`id` on GET /v1/teams/{team_id}/coaches, `coach_id` in coach exports). Set when the change was seen at both schools, or when the identity link names one staff record at the other team; null otherwise, and for players.",
+        title="Coach Id",
+    )
     conference: str | None = Field(
         None, description="Conference of the other school's team.", title="Conference"
     )
@@ -3737,6 +3769,11 @@ class TeamCoachesResponse(BaseModel):
     freshness: FreshnessInfo | None = Field(
         None, description="When this team's staff page was last read."
     )
+    program_status: str | None = Field(
+        None,
+        description="The program's status: 'active', or 'discontinued' when it stopped competing. A discontinued program keeps its history, so `data` can still hold its last season.",
+        title="Program Status",
+    )
     season: str | None = Field(
         None,
         description="Season of the returned staff; null when no staff is held.",
@@ -4596,6 +4633,43 @@ class AlertListResponse(BaseModel):
     data: list[AlertSummary] = Field(..., title="Data")
 
 
+class CoachStaffChange(BaseModel):
+    """
+    One program in GET /v1/coaches/changes: the program as GET /v1/teams
+    lists it and its coaching staff as GET /v1/teams/{team_id}/coaches
+    returns it now, for the latest season held.
+    """
+
+    changed_at: AwareDatetime | None = Field(
+        None,
+        description="When what this entry publishes last changed: a staff member added, removed or changed in any returned field, or the program discontinued or reinstated. Null for a program whose staff we have never held (these come first, and only when `since` is omitted).",
+        title="Changed At",
+    )
+    coverage: str | None = Field(
+        None,
+        description="Why `staff` is populated or empty, as on GET /v1/teams/{team_id}/coaches: 'held', 'none_listed' (the source was read and lists no staff), 'not_collected' (no source read yet), 'not_sponsored' or 'discontinued'.",
+        title="Coverage",
+    )
+    freshness: FreshnessInfo | None = Field(
+        None,
+        description="When this program's staff page was last read and last changed.",
+    )
+    season: str | None = Field(
+        None,
+        description="Season of `staff`: the latest held. Null when no staff is held.",
+        title="Season",
+    )
+    staff: list[TeamCoachEntry] | None = Field(
+        None,
+        description="The staff for `season`, head coach first, narrowed by `staff_category` when the request passed it. `email` and `phone` follow `contacts_included`.",
+        title="Staff",
+    )
+    team: TeamSummary = Field(
+        ...,
+        description="The program, with its `school` and `status`. 'discontinued' means the program stopped competing: remove its staff from an active directory.",
+    )
+
+
 class CommitmentAthlete(BaseModel):
     """
     The athlete, as the best-ranked source that lists them gives it. Most
@@ -4939,6 +5013,11 @@ class MovementEntry(BaseModel):
     its own confidence threshold.
     """
 
+    coach_id: int | None = Field(
+        None,
+        description="Coaches only: the staff record at `team_id` this movement is about, the `id` GET /v1/teams/{team_id}/coaches returns and `coach_id` in coach exports. Present whether or not the movement is linked to a person; null for players.",
+        title="Coach Id",
+    )
     counterpart: MovementCounterpart | None = Field(
         None,
         description="The other school in the move: the origin on player_added and coach_added, the destination on player_removed and coach_removed. Null when resolution found none, and always null on title_changed.",
@@ -5409,6 +5488,11 @@ class RosterPage(BaseModel):
         examples=["eyJvZmZzZXQiOiAyNX0="],
         title="Next Cursor",
     )
+    program_status: str | None = Field(
+        None,
+        description="The program's status: 'active', or 'discontinued' when it stopped competing. A discontinued program keeps its history, so `data` can still hold its last season.",
+        title="Program Status",
+    )
     season: str | None = Field(
         None,
         description="Season of the returned roster; null when no roster is held.",
@@ -5798,6 +5882,38 @@ class TransferListResponse(BaseModel):
     """
 
     data: list[TransferRecord] = Field(..., title="Data")
+
+
+class CoachChangePage(BaseModel):
+    """
+    One page of GET /v1/coaches/changes.
+    """
+
+    checkpoint: AwareDatetime | None = Field(
+        None,
+        description="Pass this as `since` on your next poll once you have read every page (`has_more` false). It is the newest change recorded when this page was read, so nothing recorded after it is missed; `since` is inclusive, so an entry can come back once more. Null before any change is recorded.",
+        title="Checkpoint",
+    )
+    contacts_included: bool | None = Field(
+        False,
+        description="True when contact fields (email, phone) were populated for this request.",
+        title="Contacts Included",
+    )
+    contacts_unavailable_reason: str | None = Field(
+        None,
+        description="Why contact fields were withheld, as on GET /v1/teams/{team_id}/coaches: 'plan_required' or 'key_scope_required'. Null when contacts are included.",
+        title="Contacts Unavailable Reason",
+    )
+    data: list[CoachStaffChange] = Field(..., title="Data")
+    has_more: bool | None = Field(
+        False, description="True when another page is available.", title="Has More"
+    )
+    next_cursor: str | None = Field(
+        None,
+        description="Opaque cursor for the next page; null when there are no more results.",
+        examples=["eyJvZmZzZXQiOiAyNX0="],
+        title="Next Cursor",
+    )
 
 
 class CommitmentChange(BaseModel):

@@ -175,6 +175,31 @@ staff = client.teams.coaches(
 `client.athletes.list()`, `.get()`, `.resend_invite()`, `.revoke()`, and
 `.list_access()` manage the grant lifecycle and its audit log.
 
+## Keeping a coach directory in sync
+
+`client.coaches.changes()` is the coaching staffs of a sport and division
+scope as a change log: one entry per program, with the program (`team`, its
+`school` and `status`) and its current `staff`. Read every page for the
+initial load, then poll with the last page's `checkpoint` as `since`:
+
+```python
+checkpoint = None  # stored between runs
+page = client.coaches.changes(sport="soccer", division="D1,D2,D3", since=checkpoint)
+for p in page.iter_pages():           # follows the cursor
+    for entry in p:
+        if entry.team.status == "discontinued":
+            directory.remove_program(entry.team.id)
+        else:
+            directory.replace_staff(entry.team.id, entry.staff)
+    checkpoint = p.checkpoint or checkpoint  # save the last page's
+```
+
+`since` is inclusive, so the entry carrying the checkpoint can come back once
+more; never pass your own clock. A teams or coaches export records
+`changes_checkpoint` on its job: start polling from it and the feed picks up
+where the file ends. Exports also take `school_id` (and carry it on every
+row), and `teams.roster()` / `teams.coaches()` report `program_status`.
+
 ## Listing by place
 
 Every school carries `country` (`US`, territories included, or `CA`), `state`
@@ -190,7 +215,7 @@ us_programs = client.teams.list(
 
 `teams.list`, `schools.list`, `movements.list` and `commitments.list` take
 `country`, `country_not`, `state`, `state_not` (and `city` on teams and
-schools).
+schools); `coaches.changes` takes `country` and `state`.
 
 ## School discovery
 

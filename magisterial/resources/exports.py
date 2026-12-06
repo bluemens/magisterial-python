@@ -24,7 +24,9 @@ def _create_body(
     gender: Optional[str],
     season: Optional[str],
     conference: Optional[str],
+    region: Optional[str],
     country: Optional[str],
+    school_id: Optional[str],
     status: Optional[str],
     staff_category: Optional[str],
     include_contacts: Optional[bool],
@@ -35,7 +37,9 @@ def _create_body(
         ("gender", gender),
         ("season", season),
         ("conference", conference),
+        ("region", region),
         ("country", country),
+        ("school_id", school_id),
         ("status", status),
         ("staff_category", staff_category),
         ("include_contacts", include_contacts),
@@ -59,7 +63,9 @@ class Exports:
         gender: Optional[str] = None,
         season: Optional[str] = None,
         conference: Optional[str] = None,
+        region: Optional[str] = None,
         country: Optional[str] = None,
+        school_id: Optional[str] = None,
         status: Optional[str] = None,
         staff_category: Optional[str] = None,
         include_contacts: Optional[bool] = None,
@@ -71,7 +77,8 @@ class Exports:
             "/v1/exports",
             json=_create_body(
                 dataset, sport, division, format, gender, season, conference,
-                country, status, staff_category, include_contacts,
+                region, country, school_id, status, staff_category,
+                include_contacts,
             ),
         )
         return ExportCreateResponse.model_validate(raw)
@@ -105,7 +112,9 @@ class Exports:
         gender: Optional[str] = None,
         season: Optional[str] = None,
         conference: Optional[str] = None,
+        region: Optional[str] = None,
         country: Optional[str] = None,
+        school_id: Optional[str] = None,
         status: Optional[str] = None,
         staff_category: Optional[str] = None,
         include_contacts: Optional[bool] = None,
@@ -119,7 +128,8 @@ class Exports:
         created = self.create(
             dataset=dataset, sport=sport, division=division, format=format,
             gender=gender, season=season, conference=conference,
-            country=country, status=status, staff_category=staff_category,
+            region=region, country=country, school_id=school_id,
+            status=status, staff_category=staff_category,
             include_contacts=include_contacts,
         )
         deadline = time.monotonic() + timeout
@@ -146,7 +156,9 @@ class AsyncExports:
         gender: Optional[str] = None,
         season: Optional[str] = None,
         conference: Optional[str] = None,
+        region: Optional[str] = None,
         country: Optional[str] = None,
+        school_id: Optional[str] = None,
         status: Optional[str] = None,
         staff_category: Optional[str] = None,
         include_contacts: Optional[bool] = None,
@@ -158,7 +170,8 @@ class AsyncExports:
             "/v1/exports",
             json=_create_body(
                 dataset, sport, division, format, gender, season, conference,
-                country, status, staff_category, include_contacts,
+                region, country, school_id, status, staff_category,
+                include_contacts,
             ),
         )
         return ExportCreateResponse.model_validate(raw)
@@ -192,7 +205,9 @@ class AsyncExports:
         gender: Optional[str] = None,
         season: Optional[str] = None,
         conference: Optional[str] = None,
+        region: Optional[str] = None,
         country: Optional[str] = None,
+        school_id: Optional[str] = None,
         status: Optional[str] = None,
         staff_category: Optional[str] = None,
         include_contacts: Optional[bool] = None,
@@ -208,7 +223,8 @@ class AsyncExports:
         created = await self.create(
             dataset=dataset, sport=sport, division=division, format=format,
             gender=gender, season=season, conference=conference,
-            country=country, status=status, staff_category=staff_category,
+            region=region, country=country, school_id=school_id,
+            status=status, staff_category=staff_category,
             include_contacts=include_contacts,
         )
         loop = asyncio.get_event_loop()
