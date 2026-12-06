@@ -21,12 +21,15 @@ from ._exceptions import (
 )
 from ._pagination import AsyncPage, SyncPage
 from ._version import __version__
+from .resources.coaches import AsyncCoachChangesPage, CoachChangesPage
 
 __all__ = [
     "Magisterial",
     "AsyncMagisterial",
     "SyncPage",
     "AsyncPage",
+    "CoachChangesPage",
+    "AsyncCoachChangesPage",
     "types",
     "MagisterialError",
     "APIConnectionError",

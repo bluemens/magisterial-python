@@ -141,6 +141,7 @@ class Teams:
                 parsed.has_more,
                 fetch,
                 season=parsed.season,
+                program_status=parsed.program_status,
             )
 
         return fetch(cursor)
@@ -342,6 +343,7 @@ class AsyncTeams:
                 parsed.has_more,
                 fetch,
                 season=parsed.season,
+                program_status=parsed.program_status,
             )
 
         return await fetch(cursor)

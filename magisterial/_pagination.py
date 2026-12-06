@@ -1,11 +1,14 @@
 # Cursor pagination. Every /v1 list endpoint returns
 # {"data": [...], "next_cursor": "...", "has_more": bool}; pages expose the
-# raw fields plus iteration helpers that follow the cursor automatically.
+# raw fields plus iteration helpers that follow the cursor automatically:
+# ``auto_paging_iter()`` yields every item, ``iter_pages()`` every page (for
+# the page-level fields, such as a change feed's ``checkpoint``).
 
 from __future__ import annotations
 
 from typing import (
     TYPE_CHECKING,
+    Any,
     AsyncIterator,
     Awaitable,
     Callable,
@@ -20,6 +23,8 @@ if TYPE_CHECKING:
     from .types import SchoolDiscoveryResponse
 
 T = TypeVar("T")
+P = TypeVar("P", bound="SyncPage[Any]")
+AP = TypeVar("AP", bound="AsyncPage[Any]")
 
 
 class SyncPage(Generic[T]):
@@ -34,12 +39,16 @@ class SyncPage(Generic[T]):
         fetch_next: Callable[[str], "SyncPage[T]"],
         *,
         season: Optional[str] = None,
+        program_status: Optional[str] = None,
         school_resolutions: Optional[List[SchoolDiscoveryResponse]] = None,
     ) -> None:
         self.data = data
         self.next_cursor = next_cursor
         self.has_more = has_more
         self.season = season
+        # Roster pages: 'active', or 'discontinued' when the program stopped
+        # competing.
+        self.program_status = program_status
         self.school_resolutions = school_resolutions or []
         self._fetch_next = fetch_next
 
@@ -59,11 +68,16 @@ class SyncPage(Generic[T]):
             return None
         return self._fetch_next(self.next_cursor)
 
-    def auto_paging_iter(self) -> Iterator[T]:
-        page: Optional[SyncPage[T]] = self
+    def iter_pages(self: P) -> Iterator[P]:
+        """This page, then each following page, fetched as you iterate."""
+        page: Optional[P] = self
         while page is not None:
+            yield page
+            page = page.next_page()  # type: ignore[assignment]
+
+    def auto_paging_iter(self) -> Iterator[T]:
+        for page in self.iter_pages():
             yield from page.data
-            page = page.next_page()
 
 
 class AsyncPage(Generic[T]):
@@ -77,12 +91,16 @@ class AsyncPage(Generic[T]):
         fetch_next: Callable[[str], Awaitable["AsyncPage[T]"]],
         *,
         season: Optional[str] = None,
+        program_status: Optional[str] = None,
         school_resolutions: Optional[List[SchoolDiscoveryResponse]] = None,
     ) -> None:
         self.data = data
         self.next_cursor = next_cursor
         self.has_more = has_more
         self.season = season
+        # Roster pages: 'active', or 'discontinued' when the program stopped
+        # competing.
+        self.program_status = program_status
         self.school_resolutions = school_resolutions or []
         self._fetch_next = fetch_next
 
@@ -102,9 +120,14 @@ class AsyncPage(Generic[T]):
             return None
         return await self._fetch_next(self.next_cursor)
 
-    async def auto_paging_iter(self) -> AsyncIterator[T]:
-        page: Optional[AsyncPage[T]] = self
+    async def iter_pages(self: AP) -> AsyncIterator[AP]:
+        """This page, then each following page, fetched as you iterate."""
+        page: Optional[AP] = self
         while page is not None:
+            yield page
+            page = await page.next_page()  # type: ignore[assignment]
+
+    async def auto_paging_iter(self) -> AsyncIterator[T]:
+        async for page in self.iter_pages():
             for item in page.data:
                 yield item
-            page = await page.next_page()
