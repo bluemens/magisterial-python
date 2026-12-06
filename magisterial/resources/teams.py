@@ -44,6 +44,8 @@ class Teams:
         status: Optional[str] = None,
         roster_changed_since: Optional[str] = None,
         coaches_changed_since: Optional[str] = None,
+        conference_not: Optional[str] = None,
+        control: Optional[str] = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
     ) -> SyncPage[TeamSummary]:
@@ -71,6 +73,8 @@ class Teams:
                     "status": status,
                     "roster_changed_since": roster_changed_since,
                     "coaches_changed_since": coaches_changed_since,
+                    "conference_not": conference_not,
+                    "control": control,
                     "limit": limit,
                     "cursor": c,
                 },
@@ -111,10 +115,23 @@ class Teams:
         class_redshirt: Optional[bool] = None,
         seasons_remaining_min: Optional[int] = None,
         eligibility_confidence: Optional[str] = None,
+        q: Optional[str] = None,
+        position: Optional[str] = None,
+        position_not: Optional[str] = None,
+        class_year: Optional[str] = None,
+        class_year_not: Optional[str] = None,
+        jersey_number: Optional[str] = None,
+        home_state: Optional[str] = None,
+        home_country: Optional[str] = None,
+        is_verified: Optional[bool] = None,
+        membership_source: Optional[str] = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
     ) -> SyncPage[RosterEntry]:
-        """A team's roster for a season (identity fields only)."""
+        """A team's roster for a season (identity fields only). Narrow it by
+        name (`q`), position, class, jersey number, home state or country,
+        claimed profiles (`is_verified`) and `membership_source` ('roster' or
+        'box_score')."""
 
         def fetch(c: Optional[str]) -> SyncPage[RosterEntry]:
             raw = self._client.request(
@@ -130,6 +147,16 @@ class Teams:
                     "class_redshirt": class_redshirt,
                     "seasons_remaining_min": seasons_remaining_min,
                     "eligibility_confidence": eligibility_confidence,
+                    "q": q,
+                    "position": position,
+                    "position_not": position_not,
+                    "class_year": class_year,
+                    "class_year_not": class_year_not,
+                    "jersey_number": jersey_number,
+                    "home_state": home_state,
+                    "home_country": home_country,
+                    "is_verified": is_verified,
+                    "membership_source": membership_source,
                     "limit": limit,
                     "cursor": c,
                 },
@@ -154,10 +181,18 @@ class Teams:
         division: str,
         gender: Optional[str] = None,
         season: Optional[str] = None,
+        q: Optional[str] = None,
+        role: Optional[str] = None,
+        is_head_coach: Optional[bool] = None,
+        staff_category: Optional[str] = None,
         on_behalf_of: Optional[int] = None,
     ) -> TeamCoachesResponse:
         """A team's coaching staff for a season (defaults to the most recent
-        season on record).
+        season on record). `q` matches the coach's name and `role` the title
+        (both contain, case-insensitive); `is_head_coach` splits head coaches
+        from the rest; `staff_category` (comma-separated: coach,
+        program_staff, support_staff, not_staff, unclassified, unknown) keeps
+        only those staff kinds, e.g. 'coach' for coaches only.
 
         `on_behalf_of` (Enterprise): player id of a managed athlete who has
         authorized your account. Contact fields are then evaluated against
@@ -170,6 +205,10 @@ class Teams:
             division=division,
             gender=gender,
             season=season,
+            q=q,
+            role=role,
+            is_head_coach=is_head_coach,
+            staff_category=staff_category,
             on_behalf_of=on_behalf_of,
         )
 
@@ -246,6 +285,8 @@ class AsyncTeams:
         status: Optional[str] = None,
         roster_changed_since: Optional[str] = None,
         coaches_changed_since: Optional[str] = None,
+        conference_not: Optional[str] = None,
+        control: Optional[str] = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
     ) -> AsyncPage[TeamSummary]:
@@ -273,6 +314,8 @@ class AsyncTeams:
                     "status": status,
                     "roster_changed_since": roster_changed_since,
                     "coaches_changed_since": coaches_changed_since,
+                    "conference_not": conference_not,
+                    "control": control,
                     "limit": limit,
                     "cursor": c,
                 },
@@ -313,10 +356,23 @@ class AsyncTeams:
         class_redshirt: Optional[bool] = None,
         seasons_remaining_min: Optional[int] = None,
         eligibility_confidence: Optional[str] = None,
+        q: Optional[str] = None,
+        position: Optional[str] = None,
+        position_not: Optional[str] = None,
+        class_year: Optional[str] = None,
+        class_year_not: Optional[str] = None,
+        jersey_number: Optional[str] = None,
+        home_state: Optional[str] = None,
+        home_country: Optional[str] = None,
+        is_verified: Optional[bool] = None,
+        membership_source: Optional[str] = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
     ) -> AsyncPage[RosterEntry]:
-        """A team's roster for a season (identity fields only)."""
+        """A team's roster for a season (identity fields only). Narrow it by
+        name (`q`), position, class, jersey number, home state or country,
+        claimed profiles (`is_verified`) and `membership_source` ('roster' or
+        'box_score')."""
 
         async def fetch(c: Optional[str]) -> AsyncPage[RosterEntry]:
             raw = await self._client.request(
@@ -332,6 +388,16 @@ class AsyncTeams:
                     "class_redshirt": class_redshirt,
                     "seasons_remaining_min": seasons_remaining_min,
                     "eligibility_confidence": eligibility_confidence,
+                    "q": q,
+                    "position": position,
+                    "position_not": position_not,
+                    "class_year": class_year,
+                    "class_year_not": class_year_not,
+                    "jersey_number": jersey_number,
+                    "home_state": home_state,
+                    "home_country": home_country,
+                    "is_verified": is_verified,
+                    "membership_source": membership_source,
                     "limit": limit,
                     "cursor": c,
                 },
@@ -356,10 +422,18 @@ class AsyncTeams:
         division: str,
         gender: Optional[str] = None,
         season: Optional[str] = None,
+        q: Optional[str] = None,
+        role: Optional[str] = None,
+        is_head_coach: Optional[bool] = None,
+        staff_category: Optional[str] = None,
         on_behalf_of: Optional[int] = None,
     ) -> TeamCoachesResponse:
         """A team's coaching staff for a season (defaults to the most recent
-        season on record).
+        season on record). `q` matches the coach's name and `role` the title
+        (both contain, case-insensitive); `is_head_coach` splits head coaches
+        from the rest; `staff_category` (comma-separated: coach,
+        program_staff, support_staff, not_staff, unclassified, unknown) keeps
+        only those staff kinds, e.g. 'coach' for coaches only.
 
         `on_behalf_of` (Enterprise): player id of a managed athlete who has
         authorized your account. Contact fields are then evaluated against
@@ -372,6 +446,10 @@ class AsyncTeams:
             division=division,
             gender=gender,
             season=season,
+            q=q,
+            role=role,
+            is_head_coach=is_head_coach,
+            staff_category=staff_category,
             on_behalf_of=on_behalf_of,
         )
 

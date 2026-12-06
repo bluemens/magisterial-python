@@ -233,11 +233,35 @@ schools, use `kind="high_school"` and an optional state or city, then pass the
 returned `high_school_id` or NCES ID to player search. Name-based player and team
 searches return evidence on `page.school_resolutions`.
 
+## High schools and transfers
+
+`client.high_schools` is the secondary-school registry behind
+`secondary_school` on players and commitments (NCES public and private schools,
+and Statistics Canada), closed schools included. Map your records onto it by
+NCES id, then find the school's athletes:
+
+```python
+hs = client.high_schools.list(nces_id="390437603297").data[0]
+alumni = client.players.search(sport="soccer", division="D1,D2,D3", high_school_id=[hs.id])
+commits = client.commitments.list(high_school_nces_id=hs.nces_id)
+```
+
+`client.transfers.list()` is every recorded school change across the platform,
+newest first, with both schools named. A transfer is not edited once recorded,
+so poll it with `since` (the newest `created_at` you hold) and drop ids you
+already have:
+
+```python
+moves = client.transfers.list(sport_path="womens-volleyball", division="D1", since=last_seen)
+```
+
 ## Types
 
 All request/response models live in `magisterial.types` and are generated from
 the published OpenAPI spec (`scripts/sync-types.sh`), so they cannot drift
-from the live API contract.
+from the live API contract. `tests/test_spec_coverage.py` holds the methods to
+the same spec: every operation has a method, and every query parameter and
+body field is a keyword argument that reaches the request.
 
 ## License
 

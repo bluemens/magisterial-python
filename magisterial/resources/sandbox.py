@@ -20,9 +20,14 @@ class Sandbox:
         gender: Optional[str] = None,
         name: Optional[str] = None,
         team_id: Optional[int] = None,
+        commitment_id: Optional[int] = None,
+        status: Optional[str] = None,
     ) -> SandboxEventResponse:
         """Make something happen in the sandbox world (test keys only): a portal
-        entry, or a player or coach joining a program. Never auto-retried."""
+        entry, a player or coach joining a program, or a commitment published,
+        updated or retracted (`commitment_id` names the commitment to update or
+        retract; `status`: 'committed' | 'signed' | 'decommitted'). Never
+        auto-retried."""
         body: Dict[str, Any] = {
             "type": type,
             "sport": sport,
@@ -34,6 +39,10 @@ class Sandbox:
             body["name"] = name
         if team_id is not None:
             body["team_id"] = team_id
+        if commitment_id is not None:
+            body["commitment_id"] = commitment_id
+        if status is not None:
+            body["status"] = status
         raw = self._client.request("POST", "/v1/sandbox/events", json=body)
         return SandboxEventResponse.model_validate(raw)
 
@@ -51,9 +60,14 @@ class AsyncSandbox:
         gender: Optional[str] = None,
         name: Optional[str] = None,
         team_id: Optional[int] = None,
+        commitment_id: Optional[int] = None,
+        status: Optional[str] = None,
     ) -> SandboxEventResponse:
         """Make something happen in the sandbox world (test keys only): a portal
-        entry, or a player or coach joining a program. Never auto-retried."""
+        entry, a player or coach joining a program, or a commitment published,
+        updated or retracted (`commitment_id` names the commitment to update or
+        retract; `status`: 'committed' | 'signed' | 'decommitted'). Never
+        auto-retried."""
         body: Dict[str, Any] = {
             "type": type,
             "sport": sport,
@@ -65,5 +79,9 @@ class AsyncSandbox:
             body["name"] = name
         if team_id is not None:
             body["team_id"] = team_id
+        if commitment_id is not None:
+            body["commitment_id"] = commitment_id
+        if status is not None:
+            body["status"] = status
         raw = await self._client.request("POST", "/v1/sandbox/events", json=body)
         return SandboxEventResponse.model_validate(raw)

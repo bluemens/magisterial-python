@@ -110,6 +110,7 @@ class Magisterial:
         from .resources.exports import Exports
         from .resources.games import Games
         from .resources.golf import Golf
+        from .resources.high_schools import HighSchools
         from .resources.movements import Movements
         from .resources.persons import Persons
         from .resources.players import Players
@@ -123,6 +124,7 @@ class Magisterial:
         from .resources.swim import Swim
         from .resources.teams import Teams
         from .resources.tennis import Tennis
+        from .resources.transfers import Transfers
 
         self.reference = Reference(self)
         self.players = Players(self)
@@ -144,6 +146,8 @@ class Magisterial:
         self.swim = Swim(self)
         self.tennis = Tennis(self)
         self.sandbox = Sandbox(self)
+        self.high_schools = HighSchools(self)
+        self.transfers = Transfers(self)
 
     # -- transport ---------------------------------------------------------
 
@@ -244,6 +248,7 @@ class AsyncMagisterial:
         from .resources.exports import AsyncExports
         from .resources.games import AsyncGames
         from .resources.golf import AsyncGolf
+        from .resources.high_schools import AsyncHighSchools
         from .resources.movements import AsyncMovements
         from .resources.persons import AsyncPersons
         from .resources.players import AsyncPlayers
@@ -257,6 +262,7 @@ class AsyncMagisterial:
         from .resources.swim import AsyncSwim
         from .resources.teams import AsyncTeams
         from .resources.tennis import AsyncTennis
+        from .resources.transfers import AsyncTransfers
 
         self.reference = AsyncReference(self)
         self.players = AsyncPlayers(self)
@@ -278,6 +284,8 @@ class AsyncMagisterial:
         self.swim = AsyncSwim(self)
         self.tennis = AsyncTennis(self)
         self.sandbox = AsyncSandbox(self)
+        self.high_schools = AsyncHighSchools(self)
+        self.transfers = AsyncTransfers(self)
 
     # -- transport ---------------------------------------------------------
 

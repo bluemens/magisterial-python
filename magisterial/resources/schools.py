@@ -29,6 +29,13 @@ class Schools:
         undergrad_enrollment_min: Optional[int] = None,
         undergrad_enrollment_max: Optional[int] = None,
         region: Optional[str] = None,
+        id: Optional[str] = None,
+        slug: Optional[str] = None,
+        athletics_domain: Optional[str] = None,
+        sport: Optional[str] = None,
+        gender: Optional[str] = None,
+        division: Optional[str] = None,
+        conference: Optional[str] = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
     ) -> SyncPage[SchoolSummary]:
@@ -36,8 +43,10 @@ class Schools:
         matched, and each school's College Scorecard `profile` (admissions,
         SAT/ACT ranges, enrollment, tuition, net price, outcomes; null where no
         federal profile is held). Cross-division and cross-sport; no scope
-        parameters. Look a school up by `ipeds_unitid` to map your own records
-        onto ours, then fetch its programs with `get`."""
+        parameters required. Look a school up by `ipeds_unitid`, `id`, `slug`
+        or `athletics_domain` to map your own records onto ours, then fetch
+        its programs with `get`. `sport`, `gender`, `division` and
+        `conference` keep the schools that field a matching program."""
 
         def fetch(c: Optional[str]) -> SyncPage[SchoolSummary]:
             raw = self._client.request(
@@ -58,6 +67,13 @@ class Schools:
                     "undergrad_enrollment_min": undergrad_enrollment_min,
                     "undergrad_enrollment_max": undergrad_enrollment_max,
                     "region": region,
+                    "id": id,
+                    "slug": slug,
+                    "athletics_domain": athletics_domain,
+                    "sport": sport,
+                    "gender": gender,
+                    "division": division,
+                    "conference": conference,
                     "limit": limit,
                     "cursor": c,
                 },
@@ -116,6 +132,13 @@ class AsyncSchools:
         undergrad_enrollment_min: Optional[int] = None,
         undergrad_enrollment_max: Optional[int] = None,
         region: Optional[str] = None,
+        id: Optional[str] = None,
+        slug: Optional[str] = None,
+        athletics_domain: Optional[str] = None,
+        sport: Optional[str] = None,
+        gender: Optional[str] = None,
+        division: Optional[str] = None,
+        conference: Optional[str] = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
     ) -> AsyncPage[SchoolSummary]:
@@ -123,8 +146,10 @@ class AsyncSchools:
         matched, and each school's College Scorecard `profile` (admissions,
         SAT/ACT ranges, enrollment, tuition, net price, outcomes; null where no
         federal profile is held). Cross-division and cross-sport; no scope
-        parameters. Look a school up by `ipeds_unitid` to map your own records
-        onto ours, then fetch its programs with `get`."""
+        parameters required. Look a school up by `ipeds_unitid`, `id`, `slug`
+        or `athletics_domain` to map your own records onto ours, then fetch
+        its programs with `get`. `sport`, `gender`, `division` and
+        `conference` keep the schools that field a matching program."""
 
         async def fetch(c: Optional[str]) -> AsyncPage[SchoolSummary]:
             raw = await self._client.request(
@@ -145,6 +170,13 @@ class AsyncSchools:
                     "undergrad_enrollment_min": undergrad_enrollment_min,
                     "undergrad_enrollment_max": undergrad_enrollment_max,
                     "region": region,
+                    "id": id,
+                    "slug": slug,
+                    "athletics_domain": athletics_domain,
+                    "sport": sport,
+                    "gender": gender,
+                    "division": division,
+                    "conference": conference,
                     "limit": limit,
                     "cursor": c,
                 },
