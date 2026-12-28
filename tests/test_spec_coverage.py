@@ -44,6 +44,8 @@ METHODS: Dict[str, str] = {
     "get_player_times": "players.times",
     "get_query_run": "query.get",
     "get_school": "schools.get",
+    "get_sync_snapshot": "sync.snapshot",
+    "get_sync_sports": "sync.sports",
     "get_swim_meet": "swim.get_meet",
     "get_team": "teams.get",
     "get_team_coaches": "teams.coaches",
@@ -77,6 +79,8 @@ METHODS: Dict[str, str] = {
     "list_sports": "reference.sports",
     "list_swim_meet_results": "swim.list_meet_results",
     "list_swim_meets": "swim.list_meets",
+    "list_sync_changes": "sync.changes",
+    "list_sync_tables": "sync.tables",
     "list_teams": "teams.list",
     "list_tennis_matches": "tennis.list_matches",
     "list_transfers": "transfers.list",
@@ -85,6 +89,7 @@ METHODS: Dict[str, str] = {
     "revoke_managed_athlete": "athletes.revoke",
     "score_recruit_fit": "recruit_fit.score",
     "search_players": "players.search",
+    "set_sync_sports": "sync.set_sports",
 }
 
 

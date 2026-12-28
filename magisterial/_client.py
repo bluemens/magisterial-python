@@ -122,6 +122,7 @@ class Magisterial:
         from .resources.sandbox import Sandbox
         from .resources.schools import Schools
         from .resources.swim import Swim
+        from .resources.sync import Sync
         from .resources.teams import Teams
         from .resources.tennis import Tennis
         from .resources.transfers import Transfers
@@ -148,6 +149,7 @@ class Magisterial:
         self.sandbox = Sandbox(self)
         self.high_schools = HighSchools(self)
         self.transfers = Transfers(self)
+        self.sync = Sync(self)
 
     # -- transport ---------------------------------------------------------
 
@@ -260,6 +262,7 @@ class AsyncMagisterial:
         from .resources.sandbox import AsyncSandbox
         from .resources.schools import AsyncSchools
         from .resources.swim import AsyncSwim
+        from .resources.sync import AsyncSync
         from .resources.teams import AsyncTeams
         from .resources.tennis import AsyncTennis
         from .resources.transfers import AsyncTransfers
@@ -286,6 +289,7 @@ class AsyncMagisterial:
         self.sandbox = AsyncSandbox(self)
         self.high_schools = AsyncHighSchools(self)
         self.transfers = AsyncTransfers(self)
+        self.sync = AsyncSync(self)
 
     # -- transport ---------------------------------------------------------
 

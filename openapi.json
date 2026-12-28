@@ -16818,6 +16818,429 @@
         "title": "SwimTopEvent",
         "type": "object"
       },
+      "SyncChange": {
+        "description": "What one version did to one part.",
+        "properties": {
+          "kind": {
+            "description": "`delta`: the file holds only the rows that changed, each with an `_op` (`upsert`, `delete`, or for a table with a `scope`, `replace` and `clear`). `part`: the file is the whole part. `removed`: the part is gone.",
+            "enum": [
+              "delta",
+              "part",
+              "removed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "part": {
+            "$ref": "#/components/schemas/SyncPart",
+            "description": "The part after this version. `bytes` and `url` are the change file's."
+          },
+          "rows": {
+            "description": "Rows in the change file.",
+            "title": "Rows",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "kind",
+          "part",
+          "rows"
+        ],
+        "title": "SyncChange",
+        "type": "object"
+      },
+      "SyncChanges": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/SyncChange"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "version": {
+            "description": "The newest version. Once `has_more` is false, everything up to it has been returned.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "data",
+          "has_more"
+        ],
+        "title": "SyncChanges",
+        "type": "object"
+      },
+      "SyncColumn": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "description": "`json` columns hold JSON text in the files.",
+            "enum": [
+              "int",
+              "float",
+              "text",
+              "bool",
+              "date",
+              "timestamp",
+              "json"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "SyncColumn",
+        "type": "object"
+      },
+      "SyncPart": {
+        "description": "One file of the dataset: a table's rows for one set of sports and\ndivisions, one season and one month, as far as the table is divided.",
+        "properties": {
+          "bytes": {
+            "description": "Size of the file.",
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "checksum": {
+            "description": "Sum of the rows' `_hash` as a signed 64-bit integer, written as text because it is larger than a JavaScript number holds.",
+            "title": "Checksum",
+            "type": "string"
+          },
+          "divisions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Divisions",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The month of the games, for play-by-play.",
+            "examples": [
+              "2026-09"
+            ],
+            "title": "Split"
+          },
+          "sports": {
+            "description": "Empty: the part is not divided by sport.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sports",
+            "type": "array"
+          },
+          "table": {
+            "title": "Table",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Parquet file. The link works for an hour.",
+            "title": "Url"
+          },
+          "version": {
+            "description": "The version that last changed this part.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "table",
+          "sports",
+          "divisions",
+          "rows",
+          "bytes",
+          "checksum",
+          "version"
+        ],
+        "title": "SyncPart",
+        "type": "object"
+      },
+      "SyncSnapshot": {
+        "description": "The dataset as it is now, a page of parts at a time.",
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/SyncPart"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "version": {
+            "description": "The newest version when the page was read. Keep the first page's: it is the `after` of your first GET /v1/sync/changes.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "data",
+          "has_more"
+        ],
+        "title": "SyncSnapshot",
+        "type": "object"
+      },
+      "SyncSports": {
+        "description": "The sports this account syncs.",
+        "properties": {
+          "can_replace_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a chosen sport can next be replaced. Null: now. Adding one while the plan has room is always possible.",
+            "title": "Can Replace At"
+          },
+          "included": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sports the plan includes. Null: every sport.",
+            "title": "Included"
+          },
+          "sports": {
+            "examples": [
+              [
+                "mens-soccer",
+                "womens-soccer"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Sports",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sports"
+        ],
+        "title": "SyncSports",
+        "type": "object"
+      },
+      "SyncSportsRequest": {
+        "properties": {
+          "sports": {
+            "description": "Sport paths, e.g. `mens-soccer`. Replaces the current list.",
+            "examples": [
+              [
+                "mens-soccer"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Sports",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sports"
+        ],
+        "title": "SyncSportsRequest",
+        "type": "object"
+      },
+      "SyncTableInfo": {
+        "description": "One published table. Columns and tables are added over time and never\nrenamed or removed.",
+        "properties": {
+          "available": {
+            "description": "Whether this key can sync the table.",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/SyncColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "play-by-play"
+            ],
+            "title": "Group"
+          },
+          "keep_deleted": {
+            "description": "`magisterial sync` keeps a removed row of this table and sets its `deleted_at`, so rows of your own that name it still resolve.",
+            "title": "Keep Deleted",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "The columns that identify a row. Empty for a table with a `scope`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Key",
+            "type": "array"
+          },
+          "name": {
+            "examples": [
+              "players"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "opt_in": {
+            "description": "Large tables, left out unless you name them or their `group`.",
+            "title": "Opt In",
+            "type": "boolean"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a table whose rows are replaced together: the column they are replaced by, e.g. `game_id` for a box score.",
+            "title": "Scope"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plan_required",
+                  "key_scope_required"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "columns",
+          "key",
+          "keep_deleted",
+          "opt_in",
+          "available"
+        ],
+        "title": "SyncTableInfo",
+        "type": "object"
+      },
+      "SyncTables": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/SyncTableInfo"
+            },
+            "title": "Data",
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "SyncTables",
+        "type": "object"
+      },
       "TeamCoachEntry": {
         "description": "One member of a team's coaching staff for a season. `email` and `phone`\nare populated when the response says `contacts_included` (see the Coach\ncontacts section) and the data source publishes them.",
         "examples": [
@@ -29370,6 +29793,591 @@
         "summary": "List a swimming & diving meet's results",
         "tags": [
           "Swimming & Diving"
+        ]
+      }
+    },
+    "/v1/sync/changes": {
+      "get": {
+        "description": "What the versions after yours changed, oldest first. Apply the changes\nof one version together, removals before the rest: a row that moved from\none part to another is in both. A new version appears within minutes of a\ngame being read, and after each night's full pass; polling every few\nminutes is enough.",
+        "operationId": "list_sync_changes",
+        "parameters": [
+          {
+            "description": "The version your copy is at.",
+            "in": "query",
+            "name": "after",
+            "required": true,
+            "schema": {
+              "description": "The version your copy is at.",
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Tables or groups (`play-by-play`, `results`), comma-separated. Omit for every table that is not opt-in.",
+            "in": "query",
+            "name": "tables",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tables or groups (`play-by-play`, `results`), comma-separated. Omit for every table that is not opt-in.",
+              "title": "Tables"
+            }
+          },
+          {
+            "description": "Sport paths, comma-separated, among the ones the account syncs. Omit for all of them.",
+            "in": "query",
+            "name": "sports",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sport paths, comma-separated, among the ones the account syncs. Omit for all of them.",
+              "title": "Sports"
+            }
+          },
+          {
+            "description": "Divisions, comma-separated, e.g. `D1,D3`. Omit for all.",
+            "in": "query",
+            "name": "divisions",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Divisions, comma-separated, e.g. `D1,D3`. Omit for all.",
+              "title": "Divisions"
+            }
+          },
+          {
+            "description": "Seasons, comma-separated, e.g. `2026,2027`. Omit for all.",
+            "in": "query",
+            "name": "seasons",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seasons, comma-separated, e.g. `2026,2027`. Omit for all.",
+              "title": "Seasons"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the page before.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the page before.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncChanges"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, malformed, or revoked API key."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The plan has no Sync (`plan_required`), no sport is chosen yet (`sync_sports_not_chosen`), or a sport or table outside what the key can sync was asked for."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "`after` is older than the 30 days of changes kept, or not a version of this dataset (`cursor_expired`). List the snapshot again and load the parts that differ."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiValidationErrorResponse"
+                }
+              }
+            },
+            "description": "The request failed validation; `error.fields` names each field."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The dataset has not been published yet."
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List what changed since a version",
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
+    "/v1/sync/snapshot": {
+      "get": {
+        "description": "The dataset as it is now: every part the filters cover, with a link to\nits Parquet file. Parts may change while you page; one that did carries a\n`version` past the first page's, and GET /v1/sync/changes from the first\npage's version returns it again.",
+        "operationId": "get_sync_snapshot",
+        "parameters": [
+          {
+            "description": "Tables or groups (`play-by-play`, `results`), comma-separated. Omit for every table that is not opt-in.",
+            "in": "query",
+            "name": "tables",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tables or groups (`play-by-play`, `results`), comma-separated. Omit for every table that is not opt-in.",
+              "title": "Tables"
+            }
+          },
+          {
+            "description": "Sport paths, comma-separated, among the ones the account syncs. Omit for all of them.",
+            "in": "query",
+            "name": "sports",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sport paths, comma-separated, among the ones the account syncs. Omit for all of them.",
+              "title": "Sports"
+            }
+          },
+          {
+            "description": "Divisions, comma-separated, e.g. `D1,D3`. Omit for all.",
+            "in": "query",
+            "name": "divisions",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Divisions, comma-separated, e.g. `D1,D3`. Omit for all.",
+              "title": "Divisions"
+            }
+          },
+          {
+            "description": "Seasons, comma-separated, e.g. `2026,2027`. Omit for all.",
+            "in": "query",
+            "name": "seasons",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seasons, comma-separated, e.g. `2026,2027`. Omit for all.",
+              "title": "Seasons"
+            }
+          },
+          {
+            "description": "False leaves `url` out, to size or compare a copy without loading it.",
+            "in": "query",
+            "name": "links",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "False leaves `url` out, to size or compare a copy without loading it.",
+              "title": "Links",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the page before.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the page before.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, malformed, or revoked API key."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The plan has no Sync (`plan_required`), no sport is chosen yet (`sync_sports_not_chosen`), or a sport or table outside what the key can sync was asked for."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiValidationErrorResponse"
+                }
+              }
+            },
+            "description": "The request failed validation; `error.fields` names each field."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The dataset has not been published yet."
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List the files of the dataset",
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
+    "/v1/sync/sports": {
+      "get": {
+        "description": "The sports chosen for this account and how many its plan includes. A\nplan that includes every sport lists them all.",
+        "operationId": "get_sync_sports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncSports"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, malformed, or revoked API key."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The plan has no Sync (`plan_required`), no sport is chosen yet (`sync_sports_not_chosen`), or a sport or table outside what the key can sync was asked for."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset."
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Get the sports this account syncs",
+        "tags": [
+          "Sync"
+        ]
+      },
+      "put": {
+        "description": "Choose the sports, up to the number the plan includes. Men's and\nwomen's are separate sports. Adding one while there is room can be done at\nany time; replacing or removing one, once per calendar month (UTC).",
+        "operationId": "set_sync_sports",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncSportsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncSports"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, malformed, or revoked API key."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The plan has no Sync (`plan_required`), no sport is chosen yet (`sync_sports_not_chosen`), or a sport or table outside what the key can sync was asked for."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A sport was already replaced this month (`sync_sports_replaced_this_month`)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiValidationErrorResponse"
+                }
+              }
+            },
+            "description": "The request failed validation; `error.fields` names each field."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset."
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Choose the sports this account syncs",
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
+    "/v1/sync/tables": {
+      "get": {
+        "description": "Every table of the dataset with its columns and key, and whether this\nkey can sync it. Readable on every plan.",
+        "operationId": "list_sync_tables",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncTables"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, malformed, or revoked API key."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset."
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List the tables Sync publishes",
+        "tags": [
+          "Sync"
         ]
       }
     },
