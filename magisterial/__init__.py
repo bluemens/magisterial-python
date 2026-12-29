@@ -22,6 +22,9 @@ from ._exceptions import (
 from ._pagination import AsyncPage, SyncPage
 from ._version import __version__
 from .resources.coaches import AsyncCoachChangesPage, CoachChangesPage
+from .resources.rankings import AsyncRankingTeamsPage, RankingTeamsPage
+from .resources.reference import AsyncGameCompletenessResults, GameCompletenessResults
+from .resources.teams import AsyncTeamRosterPage, TeamRosterPage
 
 __all__ = [
     "Magisterial",
@@ -30,6 +33,12 @@ __all__ = [
     "AsyncPage",
     "CoachChangesPage",
     "AsyncCoachChangesPage",
+    "RankingTeamsPage",
+    "AsyncRankingTeamsPage",
+    "GameCompletenessResults",
+    "AsyncGameCompletenessResults",
+    "TeamRosterPage",
+    "AsyncTeamRosterPage",
     "types",
     "MagisterialError",
     "APIConnectionError",

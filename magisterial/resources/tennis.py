@@ -6,6 +6,8 @@ from typing import Optional
 
 from .._pagination import AsyncPage, SyncPage
 from ..types import (
+    ItaRankingRelease,
+    ItaRankingReleasePage,
     TennisMatch,
     TennisMatchPage,
     TennisRankingEntry,
@@ -99,6 +101,42 @@ class Tennis:
 
         return fetch(cursor)
 
+    def list_ita_ranking_releases(
+        self,
+        *,
+        sport: str,
+        division: str,
+        gender: Optional[str] = None,
+        type: Optional[str] = None,
+        season: Optional[str] = None,
+        is_final: Optional[bool] = None,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
+    ) -> SyncPage[ItaRankingRelease]:
+        """The ITA individual ranking releases held in scope, newest first. A
+        `release_date` from here, with its `type`, reads that release from
+        ``list_ita_rankings``."""
+
+        def fetch(c: Optional[str]) -> SyncPage[ItaRankingRelease]:
+            raw = self._client.request(
+                "GET",
+                "/v1/rankings/ita/releases",
+                params={
+                    "sport": sport,
+                    "division": division,
+                    "gender": gender,
+                    "type": type,
+                    "season": season,
+                    "is_final": is_final,
+                    "limit": limit,
+                    "cursor": c,
+                },
+            )
+            parsed = ItaRankingReleasePage.model_validate(raw)
+            return SyncPage(parsed.data, parsed.next_cursor, bool(parsed.has_more), fetch)
+
+        return fetch(cursor)
+
 
 class AsyncTennis:
     def __init__(self, client) -> None:
@@ -183,5 +221,41 @@ class AsyncTennis:
             )
             parsed = TennisRankingPage.model_validate(raw)
             return AsyncPage(parsed.data, parsed.next_cursor, parsed.has_more, fetch)
+
+        return await fetch(cursor)
+
+    async def list_ita_ranking_releases(
+        self,
+        *,
+        sport: str,
+        division: str,
+        gender: Optional[str] = None,
+        type: Optional[str] = None,
+        season: Optional[str] = None,
+        is_final: Optional[bool] = None,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
+    ) -> AsyncPage[ItaRankingRelease]:
+        """The ITA individual ranking releases held in scope, newest first. A
+        `release_date` from here, with its `type`, reads that release from
+        ``list_ita_rankings``."""
+
+        async def fetch(c: Optional[str]) -> AsyncPage[ItaRankingRelease]:
+            raw = await self._client.request(
+                "GET",
+                "/v1/rankings/ita/releases",
+                params={
+                    "sport": sport,
+                    "division": division,
+                    "gender": gender,
+                    "type": type,
+                    "season": season,
+                    "is_final": is_final,
+                    "limit": limit,
+                    "cursor": c,
+                },
+            )
+            parsed = ItaRankingReleasePage.model_validate(raw)
+            return AsyncPage(parsed.data, parsed.next_cursor, bool(parsed.has_more), fetch)
 
         return await fetch(cursor)

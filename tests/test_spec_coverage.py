@@ -9,6 +9,7 @@ operation or a parameter fails this test until the SDK takes it.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -28,13 +29,18 @@ METHODS: Dict[str, str] = {
     "create_managed_athlete": "athletes.create",
     "create_query": "query.create",
     "create_sandbox_event": "sandbox.create_event",
+    "create_webhook_endpoint": "webhook_endpoints.create",
     "delete_alert": "alerts.delete",
+    "delete_webhook_endpoint": "webhook_endpoints.delete",
+    "get_coach": "coaches.get",
     "get_commitment": "commitments.get",
     "get_coverage": "reference.coverage",
     "get_eligibility_rules": "reference.eligibility_rules",
+    "get_event": "events.get",
     "get_export": "exports.get",
     "get_filter_catalog": "reference.filter_catalog",
     "get_game": "games.get",
+    "get_game_completeness": "reference.game_completeness",
     "get_golf_tournament": "golf.get_tournament",
     "get_high_school": "high_schools.get",
     "get_managed_athlete": "athletes.get",
@@ -43,6 +49,7 @@ METHODS: Dict[str, str] = {
     "get_player_seasons": "players.seasons",
     "get_player_times": "players.times",
     "get_query_run": "query.get",
+    "get_ranking": "rankings.get",
     "get_school": "schools.get",
     "get_sync_snapshot": "sync.snapshot",
     "get_sync_sports": "sync.sports",
@@ -52,6 +59,7 @@ METHODS: Dict[str, str] = {
     "get_team_postseason": "teams.postseason",
     "get_team_rankings": "teams.rankings",
     "get_team_roster": "teams.roster",
+    "get_webhook_endpoint": "webhook_endpoints.get",
     "list_alert_matches": "alerts.matches",
     "list_alerts": "alerts.list",
     "list_coach_changes": "coaches.changes",
@@ -60,20 +68,22 @@ METHODS: Dict[str, str] = {
     "list_commitments": "commitments.list",
     "list_conferences": "reference.conferences",
     "list_divisions": "reference.divisions",
+    "list_events": "events.list",
     "list_exports": "exports.list",
     "list_games": "games.list",
     "list_golf_ratings": "golf.list_ratings",
     "list_golf_tournaments": "golf.list_tournaments",
     "list_high_schools": "high_schools.list",
+    "list_ita_ranking_releases": "tennis.list_ita_ranking_releases",
     "list_ita_rankings": "tennis.list_ita_rankings",
     "list_managed_athlete_access": "athletes.list_access",
     "list_managed_athletes": "athletes.list",
     "list_movement_changes": "movements.changes",
     "list_movements": "movements.list",
     "list_person_transfers": "persons.transfers",
-    "list_portal_entries": "portal.list",
     "list_portal_supply": "portal_supply.list",
     "list_portal_supply_changes": "portal_supply.changes",
+    "list_ranking_releases": "rankings.list_releases",
     "list_regions": "reference.regions",
     "list_schools": "schools.list",
     "list_sports": "reference.sports",
@@ -84,12 +94,18 @@ METHODS: Dict[str, str] = {
     "list_teams": "teams.list",
     "list_tennis_matches": "tennis.list_matches",
     "list_transfers": "transfers.list",
+    "list_webhook_deliveries": "webhook_endpoints.list_deliveries",
+    "list_webhook_endpoints": "webhook_endpoints.list",
+    "replay_webhook_endpoint": "webhook_endpoints.replay",
     "resend_managed_athlete_invite": "athletes.resend_invite",
     "resolve_school": "schools.resolve",
     "revoke_managed_athlete": "athletes.revoke",
+    "rotate_webhook_endpoint_secret": "webhook_endpoints.rotate_secret",
     "score_recruit_fit": "recruit_fit.score",
     "search_players": "players.search",
     "set_sync_sports": "sync.set_sports",
+    "test_webhook_endpoint": "webhook_endpoints.test",
+    "update_webhook_endpoint": "webhook_endpoints.update",
 }
 
 
@@ -217,3 +233,21 @@ def test_async_method_sends_every_parameter(operation_id: str):
     with pytest.raises(_Sent):
         asyncio.run(_resolve_method(client, METHODS[operation_id])(*args, **kwargs))
     _check(operation_id, seen[0], query, body, method, path)
+
+
+@pytest.mark.parametrize("client_class", [Magisterial, AsyncMagisterial])
+@pytest.mark.parametrize("operation_id", sorted(METHODS))
+def test_method_requires_only_what_the_spec_requires(operation_id: str, client_class: Any):
+    """A parameter the API made optional is optional in the SDK too."""
+    _, _, op = OPERATIONS[operation_id]
+    required = {p["name"] for p in op.get("parameters", []) if p.get("required")}
+    if "requestBody" in op:
+        schema = _resolve(op["requestBody"]["content"]["application/json"]["schema"])
+        required |= set(schema.get("required", []))
+    method = _resolve_method(client_class(api_key="mag_test_x"), METHODS[operation_id])
+    demanded = {
+        p.name
+        for p in inspect.signature(method).parameters.values()
+        if p.kind is p.KEYWORD_ONLY and p.default is p.empty
+    }
+    assert demanded <= required, f"{operation_id}: {sorted(demanded - required)}"

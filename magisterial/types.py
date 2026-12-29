@@ -4,11 +4,11 @@
 from __future__ import annotations
 
 from datetime import date as date_aliased
-from enum import Enum
+from enum import Enum, IntEnum
 from typing import Annotated, Any
+from uuid import UUID
 
 from pydantic import (
-    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -17,7 +17,56 @@ from pydantic import (
     conint,
     constr,
 )
+
+from ._datetime import UtcDatetime
 from typing_extensions import TypeAliasType
+
+
+class AccoladeItem(BaseModel):
+    """
+    One honor, as the program published it. On the player's merged list
+    each item also carries `team`, the school the honor was earned at.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    is_poty: bool | None = Field(
+        None, description="True for a player-of-the-year honor.", title="Is Poty"
+    )
+    level: str | None = Field(
+        None,
+        description="The level within the honor, e.g. 'First Team'; null when there is none.",
+        title="Level",
+    )
+    organization: str | None = Field(
+        None,
+        description="Who gives it, e.g. 'NESCAC'; null when none is named.",
+        title="Organization",
+    )
+    team: str | None = Field(
+        None,
+        description="Merged list only: the school the honor was earned at.",
+        title="Team",
+    )
+    text: str | None = Field(
+        None, description="The honor, e.g. 'All-NESCAC First Team'.", title="Text"
+    )
+    tier: str | None = Field(
+        None,
+        description="'national', 'regional', 'conference' or 'other'.",
+        title="Tier",
+    )
+    title: str | None = Field(
+        None,
+        description="The honor's name without its level, e.g. 'All-NESCAC'.",
+        title="Title",
+    )
+    year: int | None = Field(
+        None,
+        description="The year the honor names; null when it names none.",
+        title="Year",
+    )
 
 
 class AlertCreateRequest(BaseModel):
@@ -43,7 +92,7 @@ class AlertCreateRequest(BaseModel):
     )
     gender: str | None = Field(
         None,
-        description="'men' or 'women'. Defaults to 'men' for a sport with both; ignored for single-gender sports.",
+        description="'men' or 'women'. Required for a sport with both: until 2027-03-07 an omitted gender reads 'men' and the response carries Deprecation and Sunset headers, then it is a 400 gender_required; ignored for single-gender sports.",
         title="Gender",
     )
     name: constr(min_length=1, max_length=255) = Field(
@@ -67,26 +116,25 @@ class AlertDeleteResponse(BaseModel):
     deleted: bool | None = Field(True, title="Deleted")
 
 
-class AlertMatchEntry(BaseModel):
+class AlertMatchPlayer(BaseModel):
     """
-    A portal entry that matched an alert.
+    The portal athlete a match is about. An empty object when the portal
+    entry is no longer held.
     """
 
-    id: int = Field(..., title="Id")
-    matched_at: AwareDatetime | None = Field(None, title="Matched At")
-    player: dict[str, Any] | None = Field(
-        None,
-        description="Matched portal player: name, team, division, sport_path, status, is_grad_transfer.",
-        title="Player",
+    model_config = ConfigDict(
+        extra="allow",
     )
-
-
-class AlertMatchListResponse(BaseModel):
-    """
-    Envelope for GET /v1/alerts/{alert_id}/matches.
-    """
-
-    data: list[AlertMatchEntry] = Field(..., title="Data")
+    division: str | None = Field(None, title="Division")
+    is_grad_transfer: bool | None = Field(None, title="Is Grad Transfer")
+    name: str | None = Field(None, title="Name")
+    sport_path: str | None = Field(None, title="Sport Path")
+    status: str | None = Field(
+        None, description="NCAA record status, e.g. 'INC' (active).", title="Status"
+    )
+    team: str | None = Field(
+        None, description="Current school (matched name when resolved).", title="Team"
+    )
 
 
 class AlertSummary(BaseModel):
@@ -94,7 +142,7 @@ class AlertSummary(BaseModel):
     A portal watch alert created via the API.
     """
 
-    created_at: AwareDatetime | None = Field(None, title="Created At")
+    created_at: UtcDatetime | None = Field(None, title="Created At")
     division: str | None = Field(None, title="Division")
     enabled: bool | None = Field(True, title="Enabled")
     filters: dict[str, Any] | None = Field(
@@ -103,7 +151,7 @@ class AlertSummary(BaseModel):
         title="Filters",
     )
     id: str = Field(..., title="Id")
-    last_evaluated_at: AwareDatetime | None = Field(
+    last_evaluated_at: UtcDatetime | None = Field(
         None,
         description="When the alert was last evaluated against the live portal feed.",
         title="Last Evaluated At",
@@ -322,6 +370,76 @@ class ClassStanding(BaseModel):
     )
 
 
+class CoachIdentity(BaseModel):
+    """
+    Who the coach is, and the job the card leads with (their most recent).
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    announced_on: str | None = Field(
+        None,
+        description="Day the school announced this coach in the job they hold now, when we read the announcement (tracked since December 2026).",
+        title="Announced On",
+    )
+    announcement_url: str | None = Field(
+        None,
+        description="The school's announcement, or the news report of it.",
+        title="Announcement Url",
+    )
+    bio_text: str | None = Field(None, title="Bio Text")
+    bio_url: str | None = Field(None, title="Bio Url")
+    coach_id: int | None = Field(None, description="Same as `id`.", title="Coach Id")
+    coach_name: str | None = Field(None, title="Coach Name")
+    conference: str | None = Field(None, title="Conference")
+    email: str | None = Field(
+        None,
+        description="Only present when the viewer's plan includes coach contacts for the sport.",
+        title="Email",
+    )
+    email_bounced: bool | None = Field(
+        None,
+        description="True when mail to `email` came back because the mailbox does not exist. Treat the address as dead until it changes. Released with `email`.",
+        title="Email Bounced",
+    )
+    email_confirmed_at: str | None = Field(
+        None,
+        description="When `email` was last confirmed: the school's staff page listed it, an official page published it, or mail to it was delivered. Null when never confirmed, or when it has bounced since. Released with `email`.",
+        title="Email Confirmed At",
+    )
+    headshot_url: str | None = Field(None, title="Headshot Url")
+    id: int | None = Field(None, description="coaches_v2.id.", title="Id")
+    is_head_coach: bool | None = Field(None, title="Is Head Coach")
+    is_verified: bool | None = Field(
+        None,
+        description="A verified coach claim exists for this person.",
+        title="Is Verified",
+    )
+    logo_url: str | None = Field(None, title="Logo Url")
+    person_id: int | None = Field(
+        None,
+        description="The person this coach row is linked to, if any.",
+        title="Person Id",
+    )
+    phone: str | None = Field(
+        None,
+        description="Only present when the viewer's plan includes coach contacts for the sport.",
+        title="Phone",
+    )
+    role: str | None = Field(
+        None, description="Title in the most recent job.", title="Role"
+    )
+    season: str | None = Field(
+        None, description="Season of the most recent job.", title="Season"
+    )
+    sport_path: str | None = Field(None, title="Sport Path")
+    team_division: str | None = Field(None, title="Team Division")
+    team_name: str | None = Field(
+        None, description="School of the most recent job.", title="Team Name"
+    )
+
+
 class HighSchoolKind(Enum):
     """
     What the `high_school` text names: 'high_school' (a school; see `secondary_school`), 'college' (a college the player attended before this one), 'club' (a club or academy program), 'homeschool', 'not_a_school', or 'unresolved' (we looked and could not tell which school, or which kind of place, it is). Null when there is no `high_school` text or it has not been classified yet. `high_school` itself is always the text the source printed.
@@ -361,12 +479,12 @@ class CommitmentSourceInfo(BaseModel):
         title="Date Kind",
     )
     homepage: str | None = Field(None, title="Homepage")
-    last_complete_read_at: AwareDatetime | None = Field(
+    last_complete_read_at: UtcDatetime | None = Field(
         None,
         description="Its most recent pass that read the source's whole listing (the passes that can withdraw a commitment).",
         title="Last Complete Read At",
     )
-    last_read_at: AwareDatetime | None = Field(
+    last_read_at: UtcDatetime | None = Field(
         None,
         description="Its most recent completed or partial source read. Failed attempts and reprocessing of stored observations do not advance this timestamp.",
         title="Last Read At",
@@ -403,7 +521,7 @@ class CommitmentSourceRef(BaseModel):
         description="What `date` means: 'announced' (the commit date the source publishes), 'recorded' (when the athlete logged it on the platform), 'added' (when an editor added it), 'published' (the date of the article that reported it).",
         title="Date Kind",
     )
-    first_seen_at: AwareDatetime = Field(
+    first_seen_at: UtcDatetime = Field(
         ...,
         description="When we first read it from this source.",
         title="First Seen At",
@@ -427,6 +545,95 @@ class CommitmentSourceRef(BaseModel):
     )
 
 
+class CompletenessRow(BaseModel):
+    """
+    One sport's games in one division and season.
+    """
+
+    cancelled: int = Field(..., title="Cancelled")
+    computed_at: UtcDatetime = Field(
+        ..., description="When these figures were computed.", title="Computed At"
+    )
+    division: str | None = Field(
+        ...,
+        description="Division code. Null: every division together, each game counted once (per-division rows count a cross-division game in each of its divisions).",
+        title="Division",
+    )
+    exhibitions: int = Field(
+        ..., description="Games marked exhibition (any status).", title="Exhibitions"
+    )
+    final: int = Field(..., description="Games played to a result.", title="Final")
+    final_level_score: int = Field(
+        ...,
+        description="Scored finals with a level score (a tie in most sports).",
+        title="Final Level Score",
+    )
+    final_winner_missing: int = Field(
+        ...,
+        description="Scored finals with unequal scores and no winning team named; mostly a side we have not matched to a program.",
+        title="Final Winner Missing",
+    )
+    final_with_box_score: int = Field(
+        ...,
+        description="Finals with a team box score (tennis: with line results).",
+        title="Final With Box Score",
+    )
+    final_with_score: int = Field(
+        ..., description="Finals with both teams' scores.", title="Final With Score"
+    )
+    final_with_winner: int = Field(
+        ..., description="Finals naming the winning team.", title="Final With Winner"
+    )
+    forfeit: int = Field(..., title="Forfeit")
+    games: int = Field(..., description="Games held, every status.", title="Games")
+    gender: str = Field(..., description="'men' or 'women'.", title="Gender")
+    last_updated: UtcDatetime | None = Field(
+        ..., description="When a game in this cell last changed.", title="Last Updated"
+    )
+    other_status: int = Field(
+        ...,
+        description="Games with no status or one outside the five above.",
+        title="Other Status",
+    )
+    postponed: int = Field(..., title="Postponed")
+    scheduled: int = Field(..., description="Games not yet played.", title="Scheduled")
+    season: str = Field(
+        ..., description="Season label: the year the season ends.", title="Season"
+    )
+    share_final_with_box_score: float | None = Field(
+        ...,
+        description="final_with_box_score / final.",
+        title="Share Final With Box Score",
+    )
+    share_final_with_score: float | None = Field(
+        ...,
+        description="final_with_score / final; null with no finals.",
+        title="Share Final With Score",
+    )
+    share_final_with_winner: float | None = Field(
+        ..., description="final_with_winner / final.", title="Share Final With Winner"
+    )
+    share_with_start_at: float | None = Field(
+        ..., description="with_start_at / games.", title="Share With Start At"
+    )
+    sport: str = Field(..., description="Sport key, e.g. 'baseball'.", title="Sport")
+    start_time_known: int = Field(
+        ...,
+        description="Games whose source published a start time.",
+        title="Start Time Known",
+    )
+    start_time_not_published: int = Field(
+        ...,
+        description="Games whose source was read and gave no usable time (TBA or none).",
+        title="Start Time Not Published",
+    )
+    with_start_at: int = Field(
+        ...,
+        description="Games with a start instant (start_at), any status.",
+        title="With Start At",
+    )
+
+
 class Kind(Enum):
     college = "college"
     high_school = "high_school"
@@ -442,6 +649,58 @@ class DiscoveryProgram(BaseModel):
     name: str | None = Field(None, title="Name")
     sport_path: str | None = Field(None, title="Sport Path")
     team_id: int = Field(..., title="Team Id")
+
+
+class DiveBest(BaseModel):
+    """
+    An athlete's best score in one diving event, on one board, over one
+    dive count. 6-dive and 11-dive scores never compare.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    board: str | None = Field(
+        None, description="'1m', '3m' or 'platform'.", title="Board"
+    )
+    dives: int | None = Field(
+        None,
+        description="6 or 11: the number of dives the score covers.",
+        title="Dives",
+    )
+    event_code: str | None = Field(
+        None, description="Event code, e.g. 'SCY-3M'.", title="Event Code"
+    )
+    points: float | int | None = Field(None, description="The score.", title="Points")
+
+
+class EligibilityAlternative(BaseModel):
+    """
+    Another reading of the same athlete. A reading under a rule that is not
+    the headline one carries `regime`, `label` and `seasons_remaining`
+    ([min, max]); a reading that only applies after a move (a two-year
+    athlete who transfers to NCAA Division I) also carries `if`, a sentence
+    naming the condition.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    label: str | None = Field(
+        None,
+        description="The rule's name, as GET /v1/eligibility/rules gives it.",
+        title="Label",
+    )
+    regime: str | None = Field(
+        None,
+        description="The rule the reading uses; the values GET /v1/eligibility/rules lists.",
+        title="Regime",
+    )
+    seasons_remaining: list[int] | None = Field(
+        None,
+        description="Seasons left under this reading, as [min, max].",
+        title="Seasons Remaining",
+    )
 
 
 class EligibilityRule(BaseModel):
@@ -473,6 +732,57 @@ class EligibilityRule(BaseModel):
 class EligibilityRulesResponse(BaseModel):
     data: list[EligibilityRule] = Field(..., title="Data")
     rules_version: int = Field(..., title="Rules Version")
+
+
+class EventEntry(BaseModel):
+    """
+    One entry of the public change log.
+    """
+
+    created_at: UtcDatetime = Field(
+        ..., description="When the event was recorded.", title="Created At"
+    )
+    data: dict[str, Any] = Field(
+        ...,
+        description="Exactly the `data` object the webhook for this event carries.",
+        title="Data",
+    )
+    id: str = Field(
+        ...,
+        description="The event id the webhook for this event carries (`Magisterial-Webhook-Id`); the same id on every delivery of it.",
+        title="Id",
+    )
+    seq: int = Field(
+        ...,
+        description="Position in the log. Strictly increasing in commit order (values can skip, never reorder): a reader that has seen `seq` N never later finds an event below N.",
+        title="Seq",
+    )
+    type: str = Field(
+        ...,
+        description="Event type, e.g. 'player_movement.published' or 'portal_supply.changed'.",
+        examples=["commitment.updated"],
+        title="Type",
+    )
+
+
+class EventPage(BaseModel):
+    """
+    One page of the change log, oldest event first. `next_cursor` names the
+    last event returned (or echoes the `after` that was sent when the page is
+    empty): pass it as `after` to continue, now or after `has_more` is false,
+    to read what is appended later.
+    """
+
+    data: list[EventEntry] = Field(..., title="Data")
+    has_more: bool | None = Field(
+        False, description="True when another page is available.", title="Has More"
+    )
+    next_cursor: str | None = Field(
+        None,
+        description="Opaque cursor for the next page; null when there are no more results.",
+        examples=["eyJvZmZzZXQiOiAyNX0="],
+        title="Next Cursor",
+    )
 
 
 class ExportCreateRequest(BaseModel):
@@ -526,12 +836,12 @@ class ExportCreateRequest(BaseModel):
     )
     gender: str | None = Field(
         None,
-        description="'men' or 'women'. Defaults to 'men' for a sport with both; ignored for single-gender sports.",
+        description="'men' or 'women'. Required for a sport with both: until 2027-03-07 an omitted gender reads 'men' and the response carries Deprecation and Sunset headers, then it is a 400 gender_required; ignored for single-gender sports.",
         title="Gender",
     )
     include_contacts: bool | None = Field(
         False,
-        description="Coaches only. Developer Pro or Developer Ultra and the coach.contact.directory_read key scope are required. Appends the coach's published email and phone to the rows selected by the filters.",
+        description="Coaches only. A paid plan and the coach.contact.directory_read key scope are required. Appends the coach's published email and phone to the rows selected by the filters.",
         title="Include Contacts",
     )
     region: str | None = Field(
@@ -588,14 +898,14 @@ class ExportJobStatus(BaseModel):
         title="Billed Usd",
     )
     bytes: int | None = Field(None, description="Compressed file size.", title="Bytes")
-    changes_checkpoint: AwareDatetime | None = Field(
+    changes_checkpoint: UtcDatetime | None = Field(
         None,
         description="Teams and coaches exports: when the job was created, the newest coaching-staff change recorded. Pass it as `since` to GET /v1/coaches/changes to receive every staff change the file may not hold. Null for other datasets.",
         title="Changes Checkpoint",
     )
-    created_at: AwareDatetime | None = Field(None, title="Created At")
+    created_at: UtcDatetime | None = Field(None, title="Created At")
     dataset: str = Field(..., title="Dataset")
-    download_expires_at: AwareDatetime | None = Field(
+    download_expires_at: UtcDatetime | None = Field(
         None,
         description="When `download_url` stops working; poll again for a fresh one.",
         title="Download Expires At",
@@ -608,19 +918,19 @@ class ExportJobStatus(BaseModel):
     error: str | None = Field(
         None, description="Failure detail when status is 'failed'.", title="Error"
     )
-    expires_at: AwareDatetime | None = Field(
+    expires_at: UtcDatetime | None = Field(
         None,
         description="When the stored file is deleted (status becomes 'expired').",
         title="Expires At",
     )
     export_id: str = Field(..., title="Export Id")
-    finished_at: AwareDatetime | None = Field(None, title="Finished At")
+    finished_at: UtcDatetime | None = Field(None, title="Finished At")
     format: str = Field(..., title="Format")
     params: dict[str, Any] | None = Field(
         None, description="Echo of the requested scope and filters.", title="Params"
     )
     row_count: int | None = Field(None, title="Row Count")
-    started_at: AwareDatetime | None = Field(None, title="Started At")
+    started_at: UtcDatetime | None = Field(None, title="Started At")
     status: str = Field(
         ...,
         description="queued | running | succeeded | failed | expired",
@@ -1045,108 +1355,183 @@ class FreshnessInfo(BaseModel):
         description="Current refresh interval for this record, in hours.",
         title="Cadence Hours",
     )
-    changed_at: AwareDatetime | None = Field(None, title="Changed At")
-    checked_at: AwareDatetime | None = Field(None, title="Checked At")
-    next_check_at: AwareDatetime | None = Field(None, title="Next Check At")
-    observed_at: AwareDatetime | None = Field(None, title="Observed At")
+    changed_at: UtcDatetime | None = Field(None, title="Changed At")
+    checked_at: UtcDatetime | None = Field(None, title="Checked At")
+    next_check_at: UtcDatetime | None = Field(None, title="Next Check At")
+    observed_at: UtcDatetime | None = Field(None, title="Observed At")
 
 
-class GameFixture(BaseModel):
+class GameDrive(BaseModel):
     """
-    One game as listed by GET /v1/games — a side-anchored fixture (home/away,
-    never perspective-relative). A game between teams in different divisions is
-    visible in either division's scope.
+    Football only.
     """
 
-    attendance: int | None = Field(None, title="Attendance")
-    away_conference_record: str | None = Field(None, title="Away Conference Record")
-    away_period_scores: Any = Field(None, title="Away Period Scores")
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    drive_number: int | None = Field(None, title="Drive Number")
+    end_yardline: str | None = Field(None, title="End Yardline")
+    plays: int | None = Field(None, title="Plays")
+    result: str | None = Field(None, title="Result")
+    start_yardline: str | None = Field(None, title="Start Yardline")
+    team_id: int | None = Field(None, title="Team Id")
+    time_of_possession_seconds: int | None = Field(
+        None, title="Time Of Possession Seconds"
+    )
+    yards: int | None = Field(None, title="Yards")
+
+
+class GamePlay(BaseModel):
+    """
+    One play. The columns a sport records (participants, runners, fielders,
+    shot or pitch detail) vary by sport and pass through under their names;
+    `raw_text` is always the source's own line.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
     away_score: int | None = Field(None, title="Away Score")
-    away_team_id: int | None = Field(None, title="Away Team Id")
-    away_team_name: str | None = Field(None, title="Away Team Name")
-    away_team_record: str | None = Field(None, title="Away Team Record")
-    boxscore_url: str | None = Field(None, title="Boxscore Url")
-    game_date: str | None = Field(
-        None, description="ISO date, e.g. '2025-10-18'.", title="Game Date"
-    )
-    game_time: str | None = Field(
+    clock_seconds: int | None = Field(None, title="Clock Seconds")
+    drive_number: int | None = Field(
         None,
-        description="Start time as the school published it, usually local and usually without a time zone. Use `start_at` to compare or convert.",
-        title="Game Time",
+        description="Football: the drive the play belongs to; see `drives`.",
+        title="Drive Number",
     )
-    home_conference_record: str | None = Field(None, title="Home Conference Record")
-    home_period_scores: Any = Field(
-        None, description="Line score by period/segment.", title="Home Period Scores"
-    )
-    home_score: int | None = Field(None, title="Home Score")
-    home_team_id: int | None = Field(
+    event_type: str | None = Field(None, title="Event Type")
+    extras_json: dict[str, Any] | None = Field(
         None,
-        description="Team id; use with GET /v1/teams/{team_id}.",
-        title="Home Team Id",
+        description="Qualifiers a sport records beyond its columns.",
+        title="Extras Json",
     )
-    home_team_name: str | None = Field(None, title="Home Team Name")
-    home_team_record: str | None = Field(
-        None, description="Record at time of game.", title="Home Team Record"
+    home_score: int | None = Field(
+        None, description="Score after the play.", title="Home Score"
     )
-    id: int | None = Field(
-        None, description="Game id; use with GET /v1/games/{game_id}.", title="Id"
-    )
-    location: str | None = Field(None, title="Location")
-    neutral_site: bool | None = Field(None, title="Neutral Site")
-    season: str | None = Field(
-        None, description="Championship year, e.g. '2025'.", title="Season"
-    )
-    sport_path: str | None = Field(
-        None, description="Gendered sport key, e.g. 'mens-soccer'.", title="Sport Path"
-    )
-    start_at: str | None = Field(
-        None,
-        description="Start instant (ISO 8601, UTC), read from `game_time` in the zone it names, else the home team's. Null when no start time has been published.",
-        title="Start At",
-    )
-    status: str | None = Field(
-        None,
-        description="scheduled | final | postponed | cancelled | forfeit",
-        title="Status",
-    )
-    venue: str | None = Field(None, title="Venue")
-    winner_team_id: int | None = Field(
-        None,
-        description="Null for ties (or an untracked winner).",
-        title="Winner Team Id",
-    )
+    period: int | None = Field(None, title="Period")
+    raw_text: str | None = Field(None, title="Raw Text")
+    seq: int | None = Field(None, description="Order within the game.", title="Seq")
+    team_id: int | None = Field(None, title="Team Id")
 
 
-class GamePage(BaseModel):
+class GamePlayerStatsRow(BaseModel):
     """
-    One page of games.
+    One player's box score line. The stat columns are the sport's own and
+    vary by sport; they pass through under their column names.
     """
 
-    data: list[GameFixture] = Field(..., title="Data")
-    has_more: bool | None = Field(
-        False, description="True when another page is available.", title="Has More"
+    model_config = ConfigDict(
+        extra="allow",
     )
-    next_cursor: str | None = Field(
+    is_starter: bool | None = Field(None, title="Is Starter")
+    jersey_number: str | None = Field(None, title="Jersey Number")
+    player_id: int | None = Field(
         None,
-        description="Opaque cursor for the next page; null when there are no more results.",
-        examples=["eyJvZmZzZXQiOiAyNX0="],
-        title="Next Cursor",
+        description="Our player record when the line was matched to one.",
+        title="Player Id",
+    )
+    player_name: str | None = Field(
+        None, description="As the box score printed it.", title="Player Name"
+    )
+    side: str | None = Field(None, description="'home' or 'away'.", title="Side")
+    team_id: int | None = Field(None, description="The player's team.", title="Team Id")
+
+
+class GameRecap(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    perspective: str | None = Field(
+        None, description="'home', 'away' or 'neutral'.", title="Perspective"
+    )
+    recap_text: str | None = Field(None, title="Recap Text")
+    source_url: str | None = Field(None, title="Source Url")
+    team_id: int | None = Field(
+        None, description="Whose write-up it is.", title="Team Id"
     )
 
 
-class GameSummary(BaseModel):
+class GameShot(BaseModel):
     """
-    A game with everything held for it, passed through under `detail`:
-    the fixture (`detail.game`), team/player box scores, play-by-play, and
-    (where covered) drives and recaps. Per-sport shapes vary.
+    One located shot. Coordinates are percentages of the playing area, turned
+    so that both teams attack the same way. The columns past these vary by
+    sport and pass through under their names (soccer: `on_target`, `is_goal`,
+    `goal_mouth_zone`).
     """
 
-    detail: dict[str, Any] | None = Field(
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    assist_player_name: str | None = Field(
+        None, description="Basketball.", title="Assist Player Name"
+    )
+    attack_x_pct: float | int | None = Field(
         None,
-        description="Complete game payload: `game` (the fixture), `team_stats`, `player_stats`, `play_by_play`, and per-sport extras (drives, recaps). Shape varies by sport: ice hockey adds `penalties`; a tennis dual has no box score or play-by-play and carries `dual` (how the dual is scored) and `lines` (each doubles and singles line with its set scores) instead. Golf and swimming and diving are tournaments and meets, not head-to-head games, so they have no game ids.",
-        title="Detail",
+        description="0 to 100 along the playing area, toward the goal attacked.",
+        title="Attack X Pct",
     )
-    id: Any = Field(None, description="Game id as requested.", title="Id")
+    attack_y_pct: float | int | None = Field(
+        None, description="0 to 100 across the playing area.", title="Attack Y Pct"
+    )
+    away_score: int | None = Field(None, title="Away Score")
+    clock: str | None = Field(
+        None, description="The clock as the chart printed it.", title="Clock"
+    )
+    distance_ft: float | int | None = Field(
+        None, description="Basketball.", title="Distance Ft"
+    )
+    home_score: int | None = Field(
+        None, description="Score after the shot.", title="Home Score"
+    )
+    is_three: bool | None = Field(None, description="Basketball.", title="Is Three")
+    made: bool | None = Field(None, description="Basketball.", title="Made")
+    period: int | None = Field(None, title="Period")
+    player_id: int | None = Field(
+        None,
+        description="Our player record when the shooter was matched to one.",
+        title="Player Id",
+    )
+    player_name: str | None = Field(
+        None, description="As the chart printed it.", title="Player Name"
+    )
+    points: int | None = Field(
+        None, description="Basketball: the shot's value.", title="Points"
+    )
+    seq: int | None = Field(None, description="Order within the game.", title="Seq")
+    shot_type: str | None = Field(None, description="Basketball.", title="Shot Type")
+    side: str | None = Field(
+        None, description="The shooting side: 'home' or 'away'.", title="Side"
+    )
+
+
+class GameTeamScoring(BaseModel):
+    """
+    Basketball only: points the play-by-play credits to the team itself
+    rather than a player, with the plays behind them.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    player_box_points: int | None = Field(None, title="Player Box Points")
+    source_events: list[dict[str, Any]] | None = Field(None, title="Source Events")
+    team_credited_points: int | None = Field(None, title="Team Credited Points")
+    team_id: int | None = Field(None, title="Team Id")
+
+
+class GameTeamStatsRow(BaseModel):
+    """
+    One side's team box score. The stat columns are the sport's own and
+    vary by sport; they pass through under their column names.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    side: str | None = Field(None, description="'home' or 'away'.", title="Side")
+    team_id: int | None = Field(
+        None, description="The team; GET /v1/teams/{team_id}.", title="Team Id"
+    )
+    team_name: str | None = Field(None, title="Team Name")
 
 
 class GolfPlayerResult(BaseModel):
@@ -1195,8 +1580,7 @@ class GolfRatingEntry(BaseModel):
     """
     One player or team on magisterial's golf rating: our own head-to-head
     model over every round we hold, not an official ranking. The Clippd
-    rankings are in GET /v1/teams/{team_id}/rankings (`ranking_system`
-    'Clippd').
+    rankings are GET /v1/rankings (`ranking_system` 'Clippd').
     """
 
     as_of: date_aliased = Field(
@@ -1418,6 +1802,11 @@ class GolfTournamentDetail(BaseModel):
         description="Season, labelled by the academic year's end year as every season in the API is: '2027' is 2026-27, so a fall 2026 event is season '2027'.",
         title="Season",
     )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
     sport_path: str = Field(
         ..., description="'mens-golf' or 'womens-golf'.", title="Sport Path"
     )
@@ -1488,6 +1877,11 @@ class GolfTournamentSummary(BaseModel):
         None,
         description="Season, labelled by the academic year's end year as every season in the API is: '2027' is 2026-27, so a fall 2026 event is season '2027'.",
         title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
     )
     sport_path: str = Field(
         ..., description="'mens-golf' or 'womens-golf'.", title="Sport Path"
@@ -1753,6 +2147,65 @@ class IceHockeyStats(BaseModel):
     w: int | None = Field(None, description="Goalie Wins", title="W")
 
 
+class ItaRankingRelease(BaseModel):
+    """
+    One release of an ITA individual ranking (singles or doubles) in one
+    division. Its `release_date` reads it from GET /v1/rankings/ita.
+    """
+
+    division: str = Field(..., title="Division")
+    entry_count: int = Field(
+        ...,
+        description="How many players (singles) or pairs (doubles) it ranks.",
+        title="Entry Count",
+    )
+    is_final: bool = Field(
+        ...,
+        description="True when the release is the season's final one.",
+        title="Is Final",
+    )
+    ranking_season: str = Field(
+        ...,
+        description="The academic year the ranking was published under, e.g. '2025-26'.",
+        title="Ranking Season",
+    )
+    release_date: date_aliased = Field(
+        ...,
+        description="The date the release was published: the `release_date` that reads it from GET /v1/rankings/ita. The ITA's individual rankings come out on dates of their own, not the team ranking's.",
+        title="Release Date",
+    )
+    release_label: str | None = Field(None, title="Release Label")
+    season: str = Field(
+        ...,
+        description="The team season of the release: '2026' is 2025-26.",
+        title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
+    type: str = Field(..., description="'singles' or 'doubles'.", title="Type")
+
+
+class ItaRankingReleasePage(BaseModel):
+    """
+    GET /v1/rankings/ita/releases: the ITA individual ranking releases held
+    in scope, newest first.
+    """
+
+    data: list[ItaRankingRelease] = Field(..., title="Data")
+    has_more: bool | None = Field(
+        False, description="True when another page is available.", title="Has More"
+    )
+    next_cursor: str | None = Field(
+        None,
+        description="Opaque cursor for the next page; null when there are no more results.",
+        examples=["eyJvZmZzZXQiOiAyNX0="],
+        title="Next Cursor",
+    )
+
+
 class LacrosseStats(BaseModel):
     """
     Season stats for lacrosse: the stat fields GET /v1/filters/catalog lists for the sport. Every field is present on every row; null means the source did not publish it.
@@ -1813,7 +2266,7 @@ class ManagedAthleteAccessEntry(BaseModel):
     division: str | None = Field(None, title="Division")
     grant_id: str = Field(..., title="Grant Id")
     id: int = Field(..., title="Id")
-    occurred_at: AwareDatetime | None = Field(None, title="Occurred At")
+    occurred_at: UtcDatetime | None = Field(None, title="Occurred At")
     player_id: int | None = Field(None, title="Player Id")
     row_count: int | None = Field(0, title="Row Count")
     sport_path: str | None = Field(None, title="Sport Path")
@@ -1878,19 +2331,19 @@ class ManagedAthleteEntry(BaseModel):
         title="Athlete Email",
     )
     athlete_name: str | None = Field(None, title="Athlete Name")
-    consented_at: AwareDatetime | None = Field(None, title="Consented At")
-    created_at: AwareDatetime | None = Field(None, title="Created At")
+    consented_at: UtcDatetime | None = Field(None, title="Consented At")
+    created_at: UtcDatetime | None = Field(None, title="Created At")
     id: str = Field(
         ...,
         description="Grant id; use with the other /v1/athletes endpoints.",
         title="Id",
     )
-    invite_expires_at: AwareDatetime | None = Field(None, title="Invite Expires At")
-    invited_at: AwareDatetime | None = Field(None, title="Invited At")
+    invite_expires_at: UtcDatetime | None = Field(None, title="Invite Expires At")
+    invited_at: UtcDatetime | None = Field(None, title="Invited At")
     organization_name: str | None = Field(None, title="Organization Name")
     person_id: int | None = Field(None, title="Person Id")
     player_id: int | None = Field(None, title="Player Id")
-    revoked_at: AwareDatetime | None = Field(None, title="Revoked At")
+    revoked_at: UtcDatetime | None = Field(None, title="Revoked At")
     revoked_by: str | None = Field(
         None, description="org | athlete | admin, when revoked.", title="Revoked By"
     )
@@ -1922,42 +2375,6 @@ class ManagedAthletePage(BaseModel):
 class ManagedAthleteRevokeResponse(BaseModel):
     id: str = Field(..., title="Id")
     status: str = Field(..., title="Status")
-
-
-class MovementCounterpart(BaseModel):
-    """
-    The other school in a resolved move: where the person came from on an
-    addition, where they went on a removal. Present only when resolution
-    named a different school; never inferred from career history.
-    """
-
-    coach_id: int | None = Field(
-        None,
-        description="Coaches only: the staff record at the other school that the move was confirmed to (`id` on GET /v1/teams/{team_id}/coaches, `coach_id` in coach exports). Set when the change was seen at both schools, or when the identity link names one staff record at the other team; null otherwise, and for players.",
-        title="Coach Id",
-    )
-    conference: str | None = Field(
-        None, description="Conference of the other school's team.", title="Conference"
-    )
-    division: str | None = Field(
-        None, description="Division of the other school's team.", title="Division"
-    )
-    school_id: int | None = Field(
-        None,
-        description="School id; see GET /v1/schools/{school_id}.",
-        title="School Id",
-    )
-    school_logo_url: str | None = Field(None, title="School Logo Url")
-    school_name: str | None = Field(None, title="School Name")
-    season: str | None = Field(
-        None,
-        description="The season that anchors the other side: the last season at the origin school for an addition, the first season at the destination for a removal.",
-        title="Season",
-    )
-    sport_path: str | None = Field(
-        None, description="Sport of the other school's team.", title="Sport Path"
-    )
-    team_id: int | None = Field(None, title="Team Id")
 
 
 class MovementSubject(BaseModel):
@@ -2015,38 +2432,6 @@ class MovementSubject(BaseModel):
     )
 
 
-class MovementTransfer(BaseModel):
-    """
-    The transfer edge behind a player movement, with both sides spelled
-    out so the direction never depends on the event type. The same record
-    GET /v1/transfers and GET /v1/persons/{person_id}/transfers return,
-    without the link evidence.
-    """
-
-    first_season_to: str | None = Field(
-        None,
-        description="First season at the destination school.",
-        title="First Season To",
-    )
-    from_conference: str | None = Field(None, title="From Conference")
-    from_division: str | None = Field(None, title="From Division")
-    from_team_id: int | None = Field(
-        None, description="Origin team id.", title="From Team Id"
-    )
-    id: int | None = Field(
-        None, description="Transfer id; see GET /v1/transfers.", title="Id"
-    )
-    last_season_from: str | None = Field(
-        None, description="Last season at the origin school.", title="Last Season From"
-    )
-    sport_path: str | None = Field(None, title="Sport Path")
-    to_conference: str | None = Field(None, title="To Conference")
-    to_division: str | None = Field(None, title="To Division")
-    to_team_id: int | None = Field(
-        None, description="Destination team id.", title="To Team Id"
-    )
-
-
 class NearPoint(BaseModel):
     """
     Centre and radius of a hometown search.
@@ -2080,6 +2465,59 @@ class NumberRange(BaseModel):
     )
     max: float | None = Field(None, description="At most this.", title="Max")
     min: float | None = Field(None, description="At least this.", title="Min")
+
+
+class PassedOverProgram(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    division: str | None = Field(None, title="Division")
+    name: str | None = Field(None, title="Name")
+    sport_path: str | None = Field(None, title="Sport Path")
+    team_id: int | None = Field(None, title="Team Id")
+
+
+class PassedOverSchool(BaseModel):
+    """
+    A school the match set aside in favor of `selected` or the candidates:
+    the same identity a candidate carries, without the scope fields.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    all_team_ids: list[int] | None = Field(None, title="All Team Ids")
+    city: str | None = Field(None, title="City")
+    country: str | None = Field(
+        None, description="ISO code, or null when not held.", title="Country"
+    )
+    divisions: list[str] | None = Field(None, title="Divisions")
+    ipeds_unitid: int | None = Field(None, title="Ipeds Unitid")
+    name: str | None = Field(None, title="Name")
+    names: list[str] | None = Field(None, title="Names")
+    programs: list[PassedOverProgram] | None = Field(None, title="Programs")
+    school_id: int | None = Field(
+        None, description="College institution ID.", title="School Id"
+    )
+    state: str | None = Field(None, title="State")
+    team_ids: list[int] | None = Field(
+        None,
+        description="College programs in the requested sport, all divisions.",
+        title="Team Ids",
+    )
+
+
+class PersonRef(BaseModel):
+    """
+    An athlete or coach across programs and transfers.
+    """
+
+    id: int = Field(
+        ..., description="Person id; use with GET /v1/persons/{person_id}.", title="Id"
+    )
+    name: str | None = Field(
+        None, description="Full name in natural order.", title="Name"
+    )
 
 
 HighSchoolId = TypeAliasType(
@@ -2122,7 +2560,7 @@ TeamId = TypeAliasType(
     Annotated[
         list[int],
         Field(
-            description="College program IDs, from school discovery or GET /v1/teams. Scoped as usual.",
+            description="College program IDs, from school discovery or GET /v1/teams. Scoped as usual; `school_resolutions` names the division of an id outside it.",
             max_length=500,
             title="Team Id",
         ),
@@ -2139,6 +2577,11 @@ class PlayerSearchRequest(BaseModel):
     the ones GET /v1/filters/catalog lists for the sport: bio fields by name,
     and every season stat through `stats`. A field this endpoint does not
     know is a 422, never ignored.
+
+    Every rostered player in the season is returned: those with stats in
+    the sort's order, then those who have not played (every stat null). In a
+    season under way, a player who left the roster without playing is not
+    returned, and `listing_status` marks one who played and left.
     """
 
     model_config = ConfigDict(
@@ -2186,7 +2629,7 @@ class PlayerSearchRequest(BaseModel):
     )
     cursor: str | None = Field(
         None,
-        description="Opaque pagination cursor from a prior response.",
+        description="Opaque cursor: the previous page's `next_cursor`, with the request otherwise unchanged (`limit` may change). It names the last row served, so inserts never repeat or skip rows; another search's cursor is a 400 `invalid_cursor`.",
         title="Cursor",
     )
     division: str = Field(
@@ -2196,7 +2639,7 @@ class PlayerSearchRequest(BaseModel):
     )
     gender: str | None = Field(
         None,
-        description="'men' or 'women'. Defaults to 'men' for a sport with both; ignored for single-gender sports.",
+        description="'men' or 'women'. Required for a sport with both: until 2027-03-07 an omitted gender reads 'men' and the response carries Deprecation and Sunset headers, then it is a 400 gender_required; ignored for single-gender sports.",
         title="Gender",
     )
     height_inches_max: conint(ge=0) | None = Field(
@@ -2302,7 +2745,7 @@ class PlayerSearchRequest(BaseModel):
     )
     school: str | list[str] | None = Field(
         None,
-        description="Identity-aware college discovery. One scalar is one whole name; use an array for several. Names/aliases select identities; partial/typo matches return school_resolutions candidates. Persist the chosen school_id/team_id for follow-up requests.",
+        description="Identity-aware college discovery. One scalar is one whole name; use an array for several. A name or alias selects its school; part of a name ('Boston') returns the players of every school in scope it matches. `school_resolutions` says which programs were searched. Persist the chosen school_id/team_id for follow-up requests.",
         title="School",
     )
     school_id: SchoolId | None = Field(
@@ -2312,7 +2755,7 @@ class PlayerSearchRequest(BaseModel):
     )
     season: str | list[str] | None = Field(
         None,
-        description="Season of the stat rows as its championship year, the label every response carries, e.g. '2025' (basketball's 2025-26 is '2026'); defaults to the current season. One value, an array of values, or a comma-separated string (any of).",
+        description="Season to read, as its championship year, the label every response carries, e.g. '2025' (basketball's 2025-26 is '2026'); defaults to the current season. Rostered players who have not played follow those with stats, every stat null. One value, an array of values, or a comma-separated string (any of).",
         title="Season",
     )
     sort_by: str | None = Field(
@@ -2358,7 +2801,7 @@ class PlayerSearchRequest(BaseModel):
     )
     team_id: TeamId | None = Field(
         None,
-        description="College program IDs, from school discovery or GET /v1/teams. Scoped as usual.",
+        description="College program IDs, from school discovery or GET /v1/teams. Scoped as usual; `school_resolutions` names the division of an id outside it.",
         title="Team Id",
     )
     team_name: str | list[str] | None = Field(
@@ -2406,6 +2849,11 @@ class PlayerSeasonStats(BaseModel):
     season: str | None = Field(
         None, description="Season label, e.g. '2026'.", title="Season"
     )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
     stats: dict[str, Any] | None = Field(
         None,
         description="The season's stats under the field names GET /v1/filters/catalog lists for the sport (`stats_by_sport`), so a stat is filtered, sorted and read under one name. The fields are those of the stat schema for the row's `sport` (SoccerStats, BasketballStats, BaseballSoftballStats, VolleyballStats, FootballStats, LacrosseStats, IceHockeyStats, FieldHockeyStats, TennisStats, GolfStats; `x-schema-by-sport` maps them). Every stat field of the sport is present; null means the source did not publish it. Empty for track and field, which reports marks in `track`, and for swimming and diving, which has no season-stat table.",
@@ -2416,98 +2864,15 @@ class PlayerSeasonStats(BaseModel):
     )
 
 
-class PortalEntry(BaseModel):
-    """
-    One live transfer-portal entry. `contacts` is present only for callers
-    whose key delegates `portal.contact.read` and whose current actor is an
-    active verified coach.
-    """
-
-    conference: str | None = Field(None, title="Conference")
-    contacts: dict[str, Any] | None = Field(
-        None,
-        description="Protected athlete contact info (email/phone/social); requires portal.contact.read plus a current active verified coach.",
-        title="Contacts",
-    )
-    designated_student_athlete: bool | None = Field(
-        None, title="Designated Student Athlete"
-    )
-    division: str | None = Field(None, title="Division")
-    first_seen_at: AwareDatetime | None = Field(
-        None,
-        description="When this entry first appeared in our feed.",
-        title="First Seen At",
-    )
-    id: str | None = Field(
-        None, description="Portal entry id (not a player id).", title="Id"
-    )
-    initiated_date: str | None = Field(
-        None, description="Date the athlete entered the portal.", title="Initiated Date"
-    )
-    is_grad_transfer: bool | None = Field(None, title="Is Grad Transfer")
-    last_seen_at: AwareDatetime | None = Field(
-        None,
-        description="When this entry was last confirmed present.",
-        title="Last Seen At",
-    )
-    last_updated_date: str | None = Field(
-        None,
-        description="Date NCAA last updated the record.",
-        title="Last Updated Date",
-    )
-    name: str | None = Field(
-        None, description="Full name in natural order.", title="Name"
-    )
-    person_id: int | None = Field(
-        None,
-        description="Cross-program person id for the linked player; use with GET /v1/persons/{person_id}. Null when unlinked or not yet clustered.",
-        title="Person Id",
-    )
-    player_id: int | None = Field(
-        None,
-        description="Our player record for this athlete, or null when the entry is not yet linked. Usually their stint at the portal school; for athletes who re-entered before appearing on that roster it is their prior school's record. Use with GET /v1/players/{player_id} in that player's own division.",
-        title="Player Id",
-    )
-    sport_path: str | None = Field(None, title="Sport Path")
-    status: str | None = Field(
-        None, description="NCAA record status, e.g. 'INC' (active).", title="Status"
-    )
-    team: str | None = Field(
-        None, description="Current school (matched name when resolved).", title="Team"
-    )
-    year: str | None = Field(
-        None,
-        description="Portal cycle the entry belongs to, e.g. '2025-26'.",
-        title="Year",
-    )
-
-
-class PortalPage(BaseModel):
-    """
-    One page of transfer-portal entries.
-    """
-
-    data: list[PortalEntry] = Field(..., title="Data")
-    has_more: bool | None = Field(
-        False, description="True when another page is available.", title="Has More"
-    )
-    next_cursor: str | None = Field(
-        None,
-        description="Opaque cursor for the next page; null when there are no more results.",
-        examples=["eyJvZmZzZXQiOiAyNX0="],
-        title="Next Cursor",
-    )
-
-
 class PortalSupplyEntry(BaseModel):
     """
     Who is in the transfer portal from one program at one position, as
     counts. No one is named: there is no name, class year, entry date or
-    per-person id, so nothing here joins to GET /v1/portal or
+    per-person id, so nothing here joins to
     /v1/movements.
     """
 
-    changed_at: AwareDatetime = Field(
+    changed_at: UtcDatetime = Field(
         ...,
         description="Midnight UTC of `snapshot_date`. Counts are taken once a day and a change is dated by the day, never by the moment it happened.",
         title="Changed At",
@@ -2602,7 +2967,7 @@ class PublicQueryRequest(BaseModel):
     )
     gender: str | None = Field(
         None,
-        description="'men' or 'women'. Defaults to 'men' for a sport with both; ignored for single-gender sports.",
+        description="'men' or 'women'. Required for a sport with both: until 2027-03-07 an omitted gender reads 'men' and the response carries Deprecation and Sunset headers, then it is a 400 gender_required; ignored for single-gender sports.",
         title="Gender",
     )
     prompt: constr(min_length=1, max_length=4000) = Field(
@@ -2636,13 +3001,13 @@ class QueryRunStatus(BaseModel):
         description="Final answer text; present once the run is done.",
         title="Answer",
     )
-    created_at: AwareDatetime | None = Field(None, title="Created At")
+    created_at: UtcDatetime | None = Field(None, title="Created At")
     error: str | None = Field(
         None, description="Failure detail when status is 'error'.", title="Error"
     )
-    finished_at: AwareDatetime | None = Field(None, title="Finished At")
+    finished_at: UtcDatetime | None = Field(None, title="Finished At")
     run_id: str = Field(..., title="Run Id")
-    started_at: AwareDatetime | None = Field(None, title="Started At")
+    started_at: UtcDatetime | None = Field(None, title="Started At")
     status: str = Field(
         ..., description="queued | running | done | error | cancelled", title="Status"
     )
@@ -2650,6 +3015,144 @@ class QueryRunStatus(BaseModel):
         None,
         description="Token counts, model, and billed amount; present once billing finalizes.",
         title="Usage",
+    )
+
+
+class RankedTeam(BaseModel):
+    """
+    One team's line on a ranking release.
+    """
+
+    division: str = Field(
+        ...,
+        description="The division of the release the line is on: the key into `releases`.",
+        title="Division",
+    )
+    first_place_votes: int | None = Field(
+        None,
+        description="A poll's first-place votes where the poll publishes them and they were read (the USCHO poll); null otherwise.",
+        title="First Place Votes",
+    )
+    rank: int = Field(..., description="The team's rank on the release.", title="Rank")
+    rating_value: float | None = Field(
+        None,
+        description="The rating behind the rank where the system publishes one (an RPI, NET or NPI value, a poll's points); null otherwise.",
+        title="Rating Value",
+    )
+    team_id: int = Field(
+        ...,
+        description="The team, as GET /v1/teams/{team_id} reads it.",
+        title="Team Id",
+    )
+    team_name: str | None = Field(None, title="Team Name")
+
+
+class RankingRelease(BaseModel):
+    """
+    One release of a national team ranking: a poll, a weekly RPI, NET or
+    NPI sheet, or a season's final ranking, in one division.
+    """
+
+    division: str = Field(
+        ..., description="The division the release ranks.", title="Division"
+    )
+    is_final: bool = Field(
+        ...,
+        description="True when the release is the season's final one, so its ranks are where the teams finished.",
+        title="Is Final",
+    )
+    ranking_season: str = Field(
+        ...,
+        description="The academic year the ranking was published under, e.g. '2025-26'.",
+        title="Ranking Season",
+    )
+    ranking_system: str = Field(
+        ...,
+        description="Who publishes the ranking, e.g. 'RPI', 'NET', 'NPI', 'Coaches Poll', 'ITA', 'Clippd' or 'USCHO Poll'.",
+        title="Ranking System",
+    )
+    release_date: date_aliased = Field(
+        ..., description="The date the release was published.", title="Release Date"
+    )
+    release_label: str | None = Field(
+        None,
+        description="The publisher's name for the release, e.g. 'Week 8' or 'Final'.",
+        title="Release Label",
+    )
+    season: str = Field(
+        ...,
+        description="The team season the release belongs to, labelled as team seasons are everywhere else in the API, e.g. '2025'.",
+        title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
+
+
+class RankingReleasePage(BaseModel):
+    """
+    GET /v1/rankings/releases: the team ranking releases held in scope,
+    newest first.
+    """
+
+    data: list[RankingRelease] = Field(..., title="Data")
+    has_more: bool | None = Field(
+        False, description="True when another page is available.", title="Has More"
+    )
+    next_cursor: str | None = Field(
+        None,
+        description="Opaque cursor for the next page; null when there are no more results.",
+        examples=["eyJvZmZzZXQiOiAyNX0="],
+        title="Next Cursor",
+    )
+
+
+class RankingReleaseRead(BaseModel):
+    """
+    The release GET /v1/rankings read in one division, with the number of
+    teams it ranks: the lines `data` holds for the division across pages.
+    """
+
+    division: str = Field(
+        ..., description="The division the release ranks.", title="Division"
+    )
+    is_final: bool = Field(
+        ...,
+        description="True when the release is the season's final one, so its ranks are where the teams finished.",
+        title="Is Final",
+    )
+    ranking_season: str = Field(
+        ...,
+        description="The academic year the ranking was published under, e.g. '2025-26'.",
+        title="Ranking Season",
+    )
+    ranking_system: str = Field(
+        ...,
+        description="Who publishes the ranking, e.g. 'RPI', 'NET', 'NPI', 'Coaches Poll', 'ITA', 'Clippd' or 'USCHO Poll'.",
+        title="Ranking System",
+    )
+    release_date: date_aliased = Field(
+        ..., description="The date the release was published.", title="Release Date"
+    )
+    release_label: str | None = Field(
+        None,
+        description="The publisher's name for the release, e.g. 'Week 8' or 'Final'.",
+        title="Release Label",
+    )
+    season: str = Field(
+        ...,
+        description="The team season the release belongs to, labelled as team seasons are everywhere else in the API, e.g. '2025'.",
+        title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
+    team_count: int = Field(
+        ..., description="How many teams the release ranks.", title="Team Count"
     )
 
 
@@ -2675,7 +3178,7 @@ class RecruitFitAthlete(BaseModel):
     )
     club_league_tier: int | None = Field(
         None,
-        description="1 is the national top flight for the gender.",
+        description="1 is the national top flight for the gender. Soccer only.",
         title="Club League Tier",
     )
     grad_year: int = Field(..., title="Grad Year")
@@ -2683,7 +3186,7 @@ class RecruitFitAthlete(BaseModel):
     position: str | None = Field(None, title="Position")
     position_group: str = Field(
         ...,
-        description="GK, DEF, MID, FWD, or ALL without a position.",
+        description="The sport's position group (soccer: GK, DEF, MID, FWD), or ALL without a position or in a sport without positions.",
         title="Position Group",
     )
     sport_path: str = Field(..., title="Sport Path")
@@ -2691,7 +3194,7 @@ class RecruitFitAthlete(BaseModel):
 
 class Key(Enum):
     """
-    room: expected openings at the position. pipeline: recruits and roster from the athlete's state, region and league. preferences: nearness to home. level: the athlete's league against the program's recent recruits. stability: coach tenure, first-year minutes and portal reliance.
+    room: expected openings at the position. pipeline: recruits and roster from the athlete's state, region and (soccer) league. preferences: nearness to home. level: how often players from the athlete's club league are found at programs of this division and strength, soccer only (not measured, so neutral, in every other sport). stability: coach tenure, first-year playing time and portal reliance.
     """
 
     room = "room"
@@ -2708,7 +3211,7 @@ class RecruitFitComponent(BaseModel):
 
     key: Key = Field(
         ...,
-        description="room: expected openings at the position. pipeline: recruits and roster from the athlete's state, region and league. preferences: nearness to home. level: the athlete's league against the program's recent recruits. stability: coach tenure, first-year minutes and portal reliance.",
+        description="room: expected openings at the position. pipeline: recruits and roster from the athlete's state, region and (soccer) league. preferences: nearness to home. level: how often players from the athlete's club league are found at programs of this division and strength, soccer only (not measured, so neutral, in every other sport). stability: coach tenure, first-year playing time and portal reliance.",
         title="Key",
     )
     measured: bool = Field(
@@ -2726,17 +3229,21 @@ class RecruitFitComponent(BaseModel):
 
 class RecruitFitLevel(BaseModel):
     """
-    The athlete's league against the program's recent recruits.
+    The athlete's league: where its players go, and the program's own recent recruits.
     """
 
     above: float | None = Field(None, description="Share a level above.", title="Above")
     below: float | None = Field(None, description="Share a level below.", title="Below")
     measured: bool = Field(
         ...,
-        description="False unless the athlete's league and 2+ of the program's recruits' are known.",
+        description="Whether the level part of the fit is measured: the athlete's league is one we have placed. Always false outside soccer, which alone has club leagues.",
         title="Measured",
     )
-    percentile: float | None = Field(None, title="Percentile")
+    percentile: float | None = Field(
+        None,
+        description="The athlete's league level among the program's recent recruits', with 2+ of theirs known.",
+        title="Percentile",
+    )
     same: float | None = Field(
         None,
         description="Share of recruits at the athlete's league level.",
@@ -2764,7 +3271,7 @@ class MustHave(Enum):
 
 class Position(Enum):
     """
-    Without one, roster room is read for the whole roster.
+    A position or position group of the sport (a 400 otherwise). Without one, and in a sport without positions, roster room is read for the whole roster. By sport: womens-soccer: GK, CB, FB, WB, DM, CM, AM, W, F, DEF, MID, FWD; mens-soccer: GK, CB, FB, WB, DM, CM, AM, W, F, DEF, MID, FWD; womens-basketball: PG, SG, WING, SF, PF, C, GUARD, FORWARD; mens-basketball: PG, SG, WING, SF, PF, C, GUARD, FORWARD; mens-baseball: RHP, LHP, C, 1B, 2B, SS, 3B, OF, UTIL, P, INF; womens-softball: P, C, 1B, 2B, SS, 3B, OF, UTIL, INF; womens-volleyball: OH, MB, S, RS, L, DS; mens-volleyball: OH, MB, S, RS, L, DS; mens-football: QB, RB, WR, TE, OL, DL, LB, DB, K, P, LS, ST; womens-lacrosse: A, M, D, G, DS; mens-lacrosse: A, M, D, G, FO, LSM, SSDM; womens-track-and-field: sprint, hurdles, middle, distance, jumps, throws, multi; mens-track-and-field: sprint, hurdles, middle, distance, jumps, throws, multi; womens-ice-hockey: C, LW, RW, D, G, F; mens-ice-hockey: C, LW, RW, D, G, F; womens-tennis: none (every athlete is scored for the whole roster); mens-tennis: none (every athlete is scored for the whole roster); womens-swimming-and-diving: none (every athlete is scored for the whole roster); mens-swimming-and-diving: none (every athlete is scored for the whole roster); womens-golf: none (every athlete is scored for the whole roster); mens-golf: none (every athlete is scored for the whole roster); womens-field-hockey: GK, D, M, F.
     """
 
     GK = "GK"
@@ -2776,18 +3283,89 @@ class Position(Enum):
     AM = "AM"
     W = "W"
     F = "F"
+    PG = "PG"
+    SG = "SG"
+    WING = "WING"
+    SF = "SF"
+    PF = "PF"
+    C = "C"
+    RHP = "RHP"
+    LHP = "LHP"
+    field_1B = "1B"
+    field_2B = "2B"
+    SS = "SS"
+    field_3B = "3B"
+    OF = "OF"
+    UTIL = "UTIL"
+    P = "P"
+    OH = "OH"
+    MB = "MB"
+    S = "S"
+    RS = "RS"
+    L = "L"
+    DS = "DS"
+    QB = "QB"
+    RB = "RB"
+    WR = "WR"
+    TE = "TE"
+    OL = "OL"
+    DL = "DL"
+    LB = "LB"
+    DB = "DB"
+    K = "K"
+    LS = "LS"
+    A = "A"
+    M = "M"
+    D = "D"
+    G = "G"
+    FO = "FO"
+    LSM = "LSM"
+    SSDM = "SSDM"
+    sprint = "sprint"
+    hurdles = "hurdles"
+    middle = "middle"
+    distance = "distance"
+    jumps = "jumps"
+    throws = "throws"
+    multi = "multi"
+    LW = "LW"
+    RW = "RW"
     DEF = "DEF"
     MID = "MID"
     FWD = "FWD"
+    GUARD = "GUARD"
+    FORWARD = "FORWARD"
+    INF = "INF"
+    ST = "ST"
 
 
 class SportPath(Enum):
     """
-    Soccer only for now.
+    Every sport Magisterial Recruit covers.
     """
 
     womens_soccer = "womens-soccer"
     mens_soccer = "mens-soccer"
+    womens_basketball = "womens-basketball"
+    mens_basketball = "mens-basketball"
+    mens_baseball = "mens-baseball"
+    womens_softball = "womens-softball"
+    womens_volleyball = "womens-volleyball"
+    mens_volleyball = "mens-volleyball"
+    mens_football = "mens-football"
+    womens_lacrosse = "womens-lacrosse"
+    mens_lacrosse = "mens-lacrosse"
+    womens_track_and_field = "womens-track-and-field"
+    mens_track_and_field = "mens-track-and-field"
+    womens_ice_hockey = "womens-ice-hockey"
+    mens_ice_hockey = "mens-ice-hockey"
+    womens_tennis = "womens-tennis"
+    mens_tennis = "mens-tennis"
+    womens_swimming_and_diving = "womens-swimming-and-diving"
+    mens_swimming_and_diving = "mens-swimming-and-diving"
+    womens_golf = "womens-golf"
+    mens_golf = "mens-golf"
+    womens_field_hockey = "womens-field-hockey"
 
 
 class TargetDivision(Enum):
@@ -2821,8 +3399,9 @@ TeamIds = TypeAliasType(
 
 class RecruitFitRequest(BaseModel):
     """
-    One soccer athlete's answers. It takes no name, email or other
-    identity, and nothing is saved beyond your own request log.
+    One athlete's answers, in any sport Magisterial Recruit covers. It
+    takes no name, email or other identity, and nothing is saved beyond your
+    own request log.
     """
 
     model_config = ConfigDict(
@@ -2830,7 +3409,7 @@ class RecruitFitRequest(BaseModel):
     )
     club_league: constr(max_length=60) | None = Field(
         None,
-        description="Youth league, by code or full name: ECNL, ECNL RL, GA, GA ASPIRE, MLS NEXT, MLS NEXT AD, N1, DPL, EDP, EA, USL ACADEMY. NPL, USYS NL, USYS NL PRO and E64 are read as N1 from 2026-27. Without one, club level is neutral.",
+        description="Soccer only (a 400 in any other sport, where club level is not measured): youth league, by code or full name: ECNL, ECNL RL, GA, GA ASPIRE, MLS NEXT, MLS NEXT AD, N1, DPL, EDP, EA, USL ACADEMY. NPL, USYS NL, USYS NL PRO and E64 are read as N1 from 2026-27. Without one, club level is neutral.",
         examples=["ECNL"],
         title="Club League",
     )
@@ -2870,15 +3449,15 @@ class RecruitFitRequest(BaseModel):
     )
     position: Position | None = Field(
         None,
-        description="Without one, roster room is read for the whole roster.",
+        description="A position or position group of the sport (a 400 otherwise). Without one, and in a sport without positions, roster room is read for the whole roster. By sport: womens-soccer: GK, CB, FB, WB, DM, CM, AM, W, F, DEF, MID, FWD; mens-soccer: GK, CB, FB, WB, DM, CM, AM, W, F, DEF, MID, FWD; womens-basketball: PG, SG, WING, SF, PF, C, GUARD, FORWARD; mens-basketball: PG, SG, WING, SF, PF, C, GUARD, FORWARD; mens-baseball: RHP, LHP, C, 1B, 2B, SS, 3B, OF, UTIL, P, INF; womens-softball: P, C, 1B, 2B, SS, 3B, OF, UTIL, INF; womens-volleyball: OH, MB, S, RS, L, DS; mens-volleyball: OH, MB, S, RS, L, DS; mens-football: QB, RB, WR, TE, OL, DL, LB, DB, K, P, LS, ST; womens-lacrosse: A, M, D, G, DS; mens-lacrosse: A, M, D, G, FO, LSM, SSDM; womens-track-and-field: sprint, hurdles, middle, distance, jumps, throws, multi; mens-track-and-field: sprint, hurdles, middle, distance, jumps, throws, multi; womens-ice-hockey: C, LW, RW, D, G, F; mens-ice-hockey: C, LW, RW, D, G, F; womens-tennis: none (every athlete is scored for the whole roster); mens-tennis: none (every athlete is scored for the whole roster); womens-swimming-and-diving: none (every athlete is scored for the whole roster); mens-swimming-and-diving: none (every athlete is scored for the whole roster); womens-golf: none (every athlete is scored for the whole roster); mens-golf: none (every athlete is scored for the whole roster); womens-field-hockey: GK, D, M, F.",
         title="Position",
     )
     sport_path: SportPath = Field(
-        ..., description="Soccer only for now.", title="Sport Path"
+        ..., description="Every sport Magisterial Recruit covers.", title="Sport Path"
     )
     target_divisions: list[TargetDivision] | None = Field(
         None,
-        description="Rank only these divisions. Does not change a program's fit.",
+        description="Rank only these divisions. Empty: every four-year division (D1, D2, D3, NAIA); junior colleges (NJCAA) are ranked only when named. Does not change a program's fit.",
         title="Target Divisions",
     )
     target_regions: list[TargetRegion] | None = Field(
@@ -2901,7 +3480,7 @@ class RecruitFitRetention(BaseModel):
 
     arrival_seasons: list[int] = Field(
         ...,
-        description="First and last arrival season measured.",
+        description="First and last arrival season measured, as season labels: the year the season ends.",
         title="Arrival Seasons",
     )
     quartile: int | None = Field(
@@ -2955,6 +3534,63 @@ class RecruitFitRoom(BaseModel):
     )
 
 
+class RosterSeason(BaseModel):
+    """
+    One roster season of one stint: what the roster page said that season.
+    A key is absent when the page published nothing for it.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    bats: str | None = Field(
+        None, description="Baseball and softball: 'L', 'R' or 'S'.", title="Bats"
+    )
+    bio_url: str | None = Field(None, title="Bio Url")
+    class_level: str | None = Field(
+        None, description="'FR', 'SO', 'JR', 'SR' or 'GR'.", title="Class Level"
+    )
+    class_redshirt: bool | None = Field(
+        None,
+        description="True when the published class carried a redshirt marker.",
+        title="Class Redshirt",
+    )
+    class_year: str | None = Field(
+        None, description="The class as published that season.", title="Class Year"
+    )
+    headshot_url: str | None = Field(None, title="Headshot Url")
+    height: str | None = Field(
+        None, description="Formatted height, e.g. '6-2'.", title="Height"
+    )
+    height_inches: int | None = Field(None, title="Height Inches")
+    jersey_number: str | None = Field(
+        None, description="As published.", title="Jersey Number"
+    )
+    position: str | None = Field(None, description="As published.", title="Position")
+    position_codes: list[str] | None = Field(
+        None,
+        description="The standardized positions `position` names.",
+        title="Position Codes",
+    )
+    season: str | None = Field(
+        None, description="The team season, e.g. '2026'.", title="Season"
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as it is read for the sport: '2026' or '2025-26'.",
+        title="Season Label",
+    )
+    team_id: int | None = Field(
+        None, description="The team the season was played for.", title="Team Id"
+    )
+    throws: str | None = Field(
+        None, description="Baseball and softball: 'L' or 'R'.", title="Throws"
+    )
+    weight: str | None = Field(None, description="As published.", title="Weight")
+    weight_lbs: float | int | None = Field(None, title="Weight Lbs")
+    weight_source_url: str | None = Field(None, title="Weight Source Url")
+
+
 class SandboxEventAlert(BaseModel):
     alert_id: str = Field(..., title="Alert Id")
     matched: bool = Field(..., title="Matched")
@@ -2997,7 +3633,9 @@ class SandboxEventRequest(BaseModel):
         ..., description="Division scope, e.g. 'D1'.", title="Division"
     )
     gender: str | None = Field(
-        None, description="'men' or 'women'. Defaults to 'men'.", title="Gender"
+        None,
+        description="'men' or 'women'. Required for a sport with both: until 2027-03-07 an omitted gender reads 'men', then it is a 400 gender_required.",
+        title="Gender",
     )
     name: constr(max_length=120) | None = Field(
         None,
@@ -3245,6 +3883,9 @@ class SchoolRef(BaseModel):
         description="Federal IPEDS UNITID (NCES), when matched.",
         title="Ipeds Unitid",
     )
+    logo_url: str | None = Field(
+        None, description="The school's logo, when held.", title="Logo Url"
+    )
     name: str | None = Field(None, title="Name")
     slug: str | None = Field(None, description="Stable school slug.", title="Slug")
     state: str | None = Field(
@@ -3287,6 +3928,9 @@ class SchoolSummary(BaseModel):
         None,
         description="Federal IPEDS UNITID (NCES), when matched.",
         title="Ipeds Unitid",
+    )
+    logo_url: str | None = Field(
+        None, description="The school's logo, when held.", title="Logo Url"
     )
     name: str | None = Field(None, title="Name")
     profile: SchoolProfile | None = Field(
@@ -3400,7 +4044,7 @@ class SeasonSchedule(BaseModel):
         ...,
         description="Wins, losses and ties over `games_held` only. It is the team's record only when `status` is 'complete'. In soccer a game level after regulation and overtime is a tie even when a shootout picked a winner.",
     )
-    schedule_observed_at: AwareDatetime | None = Field(
+    schedule_observed_at: UtcDatetime | None = Field(
         None,
         description="When the team's published schedule was last read for this season.",
         title="Schedule Observed At",
@@ -3485,6 +4129,15 @@ class SportListResponse(BaseModel):
     data: list[SportEntry] = Field(..., title="Data")
 
 
+class SportWithoutGames(BaseModel):
+    """
+    A sport asked for that has no games, and where its events are.
+    """
+
+    reason: str = Field(..., title="Reason")
+    sport: str = Field(..., title="Sport")
+
+
 class StringListResponse(BaseModel):
     """
     Envelope for simple string lists (divisions, conferences).
@@ -3495,6 +4148,9 @@ class StringListResponse(BaseModel):
         description="String values returned by the reference endpoint.",
         examples=[["D1", "D1-FBS", "D1-FCS", "D2", "D3", "NAIA", "NJCAA-D1"]],
         title="Data",
+    )
+    note: str | None = Field(
+        None, description="Why the list is empty, when it is.", title="Note"
     )
 
 
@@ -3573,6 +4229,11 @@ class SwimMeetSummary(BaseModel):
         description="Season by championship year: '2027' is 2026-27.",
         title="Season",
     )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
     start_date: date_aliased | None = Field(None, title="Start Date")
     venue: str | None = Field(None, title="Venue")
 
@@ -3638,6 +4299,11 @@ class SwimTime(BaseModel):
     )
     round: str | None = Field(None, title="Round")
     season: str | None = Field(None, title="Season")
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
     seed_ms: int | None = Field(None, title="Seed Ms")
     splits: list[SwimSplit] | None = Field(None, title="Splits")
     team_id: int | None = Field(
@@ -3770,7 +4436,7 @@ class SyncSports(BaseModel):
     The sports this account syncs.
     """
 
-    can_replace_at: AwareDatetime | None = Field(
+    can_replace_at: UtcDatetime | None = Field(
         None,
         description="When a chosen sport can next be replaced. Null: now. Adding one while the plan has room is always possible.",
         title="Can Replace At",
@@ -3849,6 +4515,16 @@ class TeamCoachEntry(BaseModel):
     contacts section) and the data source publishes them.
     """
 
+    announced_on: date_aliased | None = Field(
+        None,
+        description="Day the school announced this coach in the job they hold now, when we read the announcement (tracked since December 2026).",
+        title="Announced On",
+    )
+    announcement_url: str | None = Field(
+        None,
+        description="The school's announcement, or the news report of it.",
+        title="Announcement Url",
+    )
     bio_text: str | None = Field(
         None,
         description="Full biography published on the official coaching profile.",
@@ -3857,10 +4533,25 @@ class TeamCoachEntry(BaseModel):
     bio_url: str | None = Field(
         None, description="Coach bio page on the school site.", title="Bio Url"
     )
+    departed_at: UtcDatetime | None = Field(
+        None,
+        description="When this person was confirmed gone from the program's staff page for this season (a coach let go or hired away mid-year). The row stays: it is the season's record. Null means still listed. For the program's staff now, keep rows where this is null.",
+        title="Departed At",
+    )
     email: str | None = Field(
         None,
         description="Published coach email. Null when the response has `contacts_included` false or when none is published.",
         title="Email",
+    )
+    email_bounced: bool | None = Field(
+        None,
+        description="True when mail to `email` came back because the mailbox does not exist. Treat the address as dead until it changes. Null whenever `email` is.",
+        title="Email Bounced",
+    )
+    email_confirmed_at: UtcDatetime | None = Field(
+        None,
+        description="When `email` was last confirmed: the school's staff page listed it, an official page published it, or mail to it was delivered. Null when never confirmed, or when it has bounced since. Null whenever `email` is withheld. A newer confirmation alone does not put a program in GET /v1/coaches/changes.",
+        title="Email Confirmed At",
     )
     headshot_url: str | None = Field(None, title="Headshot Url")
     id: int | None = Field(None, description="Coach id.", title="Id")
@@ -3889,6 +4580,11 @@ class TeamCoachEntry(BaseModel):
     season: str | None = Field(
         None, description="Season this staff row belongs to.", title="Season"
     )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
     staff_category: str | None = Field(
         None,
         description="Whether this person is coaching staff, set from `role` by the database on every write: `coach`, `program_staff` (operations, video, recruiting, analysts, managers), `support_staff` (athletic training, communications, strength, academics, administration, ...), `not_staff`, `unclassified` (the title is not a job title) or `unknown` (no title published). The list holds the staff page the school publishes for the sport, so it includes non-coaches; filter with `staff_category=coach` for coaches only.",
@@ -3914,7 +4610,7 @@ class TeamCoachesResponse(BaseModel):
     )
     contacts_unavailable_reason: str | None = Field(
         None,
-        description="Why contact fields were withheld, when `contacts_included` is false. 'plan_required': the account's plan does not include the coach directory (Developer Pro and up do). 'key_scope_required': the plan includes it but this key lacks the coach.contact.directory_read scope. Null when contacts are included.",
+        description="Why contact fields were withheld, when `contacts_included` is false. 'plan_required': the account's plan does not include the coach directory (every paid plan does). 'key_scope_required': the plan includes it but this key lacks the coach.contact.directory_read scope. Null when contacts are included.",
         title="Contacts Unavailable Reason",
     )
     coverage: str | None = Field(
@@ -3926,6 +4622,14 @@ class TeamCoachesResponse(BaseModel):
     freshness: FreshnessInfo | None = Field(
         None, description="When this team's staff page was last read."
     )
+    has_more: bool | None = Field(
+        False, description="True when another page is available.", title="Has More"
+    )
+    next_cursor: str | None = Field(
+        None,
+        description="Opaque cursor for the next page; null when there are no more coaches, and always null unless `limit` was given.",
+        title="Next Cursor",
+    )
     program_status: str | None = Field(
         None,
         description="The program's status: 'active', or 'discontinued' when it stopped competing. A discontinued program keeps its history, so `data` can still hold its last season.",
@@ -3935,6 +4639,11 @@ class TeamCoachesResponse(BaseModel):
         None,
         description="Season of the returned staff; null when no staff is held.",
         title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
     )
 
 
@@ -4039,6 +4748,11 @@ class TeamPostseasonEntry(BaseModel):
         description="The team season, labelled as team seasons are everywhere else in the API, e.g. '2025'.",
         title="Season",
     )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
     seed: int | None = Field(
         None,
         description="The team's seed where the bracket seeds it; null otherwise (many brackets seed only the top teams, or none).",
@@ -4071,6 +4785,11 @@ class TeamPostseasonResponse(BaseModel):
 
     coverage: list[TeamPostseasonCoverage] = Field(..., title="Coverage")
     data: list[TeamPostseasonEntry] = Field(..., title="Data")
+    note: str | None = Field(
+        None,
+        description="Why `data` is empty, when it is: nothing is held for the team's competitions, or it played in none of the ones held.",
+        title="Note",
+    )
     team_id: int = Field(..., title="Team Id")
 
 
@@ -4138,6 +4857,11 @@ class TeamRankingEntry(BaseModel):
         description="The team season the ranking belongs to, labelled as team seasons are everywhere else in the API, e.g. '2025'.",
         title="Season",
     )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
 
 
 class TeamRankingsResponse(BaseModel):
@@ -4148,6 +4872,26 @@ class TeamRankingsResponse(BaseModel):
 
     data: list[TeamRankingEntry] = Field(..., title="Data")
     team_id: int = Field(..., title="Team Id")
+
+
+class TeamRef(BaseModel):
+    """
+    A team (one school's program in one sport and division).
+    """
+
+    division: str | None = Field(
+        None, description="The team's division, e.g. 'D1'.", title="Division"
+    )
+    id: int = Field(
+        ..., description="Team id; use with GET /v1/teams/{team_id}.", title="Id"
+    )
+    logo_url: str | None = Field(
+        None, description="The team's logo, when held.", title="Logo Url"
+    )
+    name: str = Field(..., description="The team's name.", title="Name")
+    sport_path: str | None = Field(
+        None, description="Gendered sport key, e.g. 'mens-soccer'.", title="Sport Path"
+    )
 
 
 class OverallRecordSource(Enum):
@@ -4193,6 +4937,11 @@ class TeamSeasonDocument(BaseModel):
         None,
         description="The calendar year the season ends in, its championship year: a fall sport (soccer, football, women's volleyball, field hockey) is the fall it is played in, so '2025' is fall 2025; a winter or academic-year sport (basketball, ice hockey, swimming and diving, tennis, golf) is labelled by the year the school year ends, so '2024' is the 2023-24 season; a spring sport (baseball, softball, lacrosse, men's volleyball) is that spring, so '2024' is spring 2024.",
         title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
     )
 
 
@@ -4306,6 +5055,11 @@ class TennisRankingEntry(BaseModel):
         ...,
         description="The team season of the release: '2027' is 2026-27.",
         title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
     )
     team_id: int | None = Field(
         None, description="The player's (or pair's) school.", title="Team Id"
@@ -4543,6 +5297,11 @@ class TrackBest(BaseModel):
         description="Season of the mark; null for a best across every season held.",
         title="Season",
     )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
     source_team_id: int | None = Field(
         None,
         description="Program the athlete competed for on the best result, when resolved.",
@@ -4581,7 +5340,7 @@ class TransferFeedRecord(BaseModel):
     One school-change edge in the bulk feed, with both schools named.
     """
 
-    created_at: AwareDatetime | None = Field(
+    created_at: UtcDatetime | None = Field(
         None,
         description="When the edge was recorded (UTC). The clock `since` filters on.",
         title="Created At",
@@ -4602,6 +5361,9 @@ class TransferFeedRecord(BaseModel):
     from_team_id: int | None = Field(
         None, description="Origin team id.", title="From Team Id"
     )
+    from_team_ref: TeamRef | None = Field(
+        None, description="The origin team. Null when `from_team_id` is."
+    )
     id: int = Field(..., title="Id")
     last_season_from: str | None = Field(
         None, description="Last season at the origin school.", title="Last Season From"
@@ -4618,6 +5380,9 @@ class TransferFeedRecord(BaseModel):
     to_school_name: str | None = Field(None, title="To School Name")
     to_team_id: int | None = Field(
         None, description="Destination team id.", title="To Team Id"
+    )
+    to_team_ref: TeamRef | None = Field(
+        None, description="The destination team. Null when `to_team_id` is."
     )
 
 
@@ -4674,6 +5439,9 @@ class TransferRecord(BaseModel):
     from_team_id: int | None = Field(
         None, description="Origin team id, when resolved.", title="From Team Id"
     )
+    from_team_ref: TeamRef | None = Field(
+        None, description="The origin team. Null when `from_team_id` is."
+    )
     id: int | None = Field(None, title="Id")
     last_season_from: str | None = Field(
         None, description="Last season at the origin school.", title="Last Season From"
@@ -4689,6 +5457,9 @@ class TransferRecord(BaseModel):
     to_division: str | None = Field(None, title="To Division")
     to_team_id: int | None = Field(
         None, description="Destination team id, when resolved.", title="To Team Id"
+    )
+    to_team_ref: TeamRef | None = Field(
+        None, description="The destination team. Null when `to_team_id` is."
     )
 
 
@@ -4782,12 +5553,414 @@ class VolleyballStats(BaseModel):
     )
 
 
+class Status3(Enum):
+    pending = "pending"
+    delivered = "delivered"
+    exhausted = "exhausted"
+
+
+class WebhookDeliveryEntry(BaseModel):
+    """
+    One delivery of one event to one endpoint, with its retry state.
+    """
+
+    attempt_count: int | None = Field(0, title="Attempt Count")
+    created_at: UtcDatetime = Field(..., title="Created At")
+    delivered_at: UtcDatetime | None = Field(None, title="Delivered At")
+    duration_ms: int | None = Field(None, title="Duration Ms")
+    error: str | None = Field(None, title="Error")
+    event_id: UUID = Field(
+        ...,
+        description="The event it carries: the `id` of the envelope and the Magisterial-Webhook-Id header.",
+        title="Event Id",
+    )
+    event_type: str = Field(..., title="Event Type")
+    id: int = Field(
+        ..., description="The delivery's own id (not the event's).", title="Id"
+    )
+    last_attempt_at: UtcDatetime | None = Field(None, title="Last Attempt At")
+    next_attempt_at: UtcDatetime | None = Field(None, title="Next Attempt At")
+    replay_id: UUID | None = Field(
+        None,
+        description="Set when the delivery came from a replay: the id the replay returned.",
+        title="Replay Id",
+    )
+    response_status: int | None = Field(None, title="Response Status")
+    status: Status3 = Field(..., title="Status")
+
+
+class WebhookDeliveryPage(BaseModel):
+    """
+    Deliveries, newest first.
+    """
+
+    data: list[WebhookDeliveryEntry] = Field(..., title="Data")
+    has_more: bool | None = Field(
+        False, description="True when another page is available.", title="Has More"
+    )
+    next_cursor: str | None = Field(
+        None,
+        description="Opaque cursor for the next page; null when there are no more results.",
+        examples=["eyJvZmZzZXQiOiAyNX0="],
+        title="Next Cursor",
+    )
+
+
+class Status4(Enum):
+    """
+    'auto_disabled': turned off after repeated failed deliveries.
+    """
+
+    enabled = "enabled"
+    disabled = "disabled"
+    auto_disabled = "auto_disabled"
+
+
+class WebhookEndpointDeleted(BaseModel):
+    """
+    Acknowledgement for DELETE /v1/webhook-endpoints/{id}.
+    """
+
+    deleted: bool | None = Field(True, title="Deleted")
+
+
+EventTypes = TypeAliasType(
+    "EventTypes",
+    Annotated[
+        list[str],
+        Field(
+            description="Event types the endpoint receives, e.g. 'commitment.updated' or 'player_movement.published'. The movement, commitment and portal supply types need a plan that includes them (the same rule as the console).",
+            min_length=1,
+            title="Event Types",
+        ),
+    ],
+)
+
+
+class WebhookFilters(BaseModel):
+    """
+    Narrows the movement, commitment and portal supply events an endpoint
+    receives. An absent or empty list means every sport, or every division.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    divisions: list[str] | None = Field(
+        None,
+        description="Divisions such as 'D1' or 'D3'.",
+        examples=[["D1", "D2"]],
+        title="Divisions",
+    )
+    sport_paths: list[str] | None = Field(
+        None,
+        description="Sport paths such as 'womens-soccer' (see /v1/sports).",
+        examples=[["womens-soccer", "mens-soccer"]],
+        title="Sport Paths",
+    )
+
+
+class WebhookReplayRequest(BaseModel):
+    """
+    Re-deliver events from the change log (GET /v1/events) to this endpoint.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    after: int | str | None = Field(
+        None,
+        description="Where to start: an event `seq`, or a cursor from GET /v1/events or a previous replay's `next_cursor`. Events after it are replayed. Omit to start from the oldest retained event.",
+        examples=["eyJzZXEiOiAxMDQyfQ=="],
+        title="After",
+    )
+    limit: conint(ge=1, le=500) | None = Field(
+        100, description="Most events to queue in this request.", title="Limit"
+    )
+    types: list[str] | None = Field(
+        None,
+        description="Only these event types: exact types or families ('commitment.*'). Defaults to every type the endpoint subscribes to. alert.triggered and query.completed are not in the log and cannot be replayed.",
+        title="Types",
+    )
+
+
+class WebhookReplayResult(BaseModel):
+    """
+    What a replay queued.
+    """
+
+    enqueued: int = Field(
+        ..., description="Events queued for delivery.", title="Enqueued"
+    )
+    event_ids: list[UUID] = Field(
+        ...,
+        description="The ids of those events, oldest first; each is delivered under its original id.",
+        title="Event Ids",
+    )
+    has_more: bool | None = Field(
+        False,
+        description="True when more matching events remain past this batch.",
+        title="Has More",
+    )
+    next_cursor: str | None = Field(
+        None,
+        description="Cursor after the last event queued (the `after` you sent when none matched). Send it as `after` to continue.",
+        title="Next Cursor",
+    )
+    replay_id: UUID = Field(
+        ...,
+        description="Identifies this replay: set on each delivery it queued (`replay_id`) and sent as the Magisterial-Webhook-Replay header.",
+        title="Replay Id",
+    )
+
+
+class OverlapSeconds(IntEnum):
+    """
+    How long the old secret keeps signing alongside the new one (deliveries then carry both signatures, so a receiver can switch without dropping events). 0 replaces it at once.
+    """
+
+    integer_0 = 0
+    integer_3600 = 3600
+    integer_86400 = 86400
+    integer_604800 = 604800
+
+
+class WebhookSecretRotateRequest(BaseModel):
+    """
+    Rotate an endpoint's signing secret.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    overlap_seconds: OverlapSeconds | None = Field(
+        0,
+        description="How long the old secret keeps signing alongside the new one (deliveries then carry both signatures, so a receiver can switch without dropping events). 0 replaces it at once.",
+        title="Overlap Seconds",
+    )
+
+
+class WebhookSecretRotated(BaseModel):
+    previous_secret_expires_at: UtcDatetime | None = Field(
+        None,
+        description="When the old secret stops signing; null when it was replaced at once.",
+        title="Previous Secret Expires At",
+    )
+    secret: str = Field(
+        ..., description="The new signing secret. Shown once.", title="Secret"
+    )
+
+
+class WebhookTestRequest(BaseModel):
+    """
+    Send a test event to an endpoint.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    event_type: constr(max_length=64) | None = Field(
+        "ping",
+        description="'ping' (always allowed), or an event type the endpoint subscribes to: a sample event, flagged `\"test\": true`, is sent.",
+        title="Event Type",
+    )
+
+
+class Accolade(BaseModel):
+    """
+    A player's honors and the count of each kind. A key is absent when the
+    count or the list behind it is not held. `season` is the stored record's
+    own marker ('accolades'), not a season year, so it has no `season_label`;
+    each honor's year is in `items`.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    conference_accolades_other: int | None = Field(
+        None,
+        description="Other conference honors (all-conference teams).",
+        title="Conference Accolades Other",
+    )
+    conference_accolades_poty: int | None = Field(
+        None,
+        description="Conference player-of-the-year honors.",
+        title="Conference Accolades Poty",
+    )
+    items: list[AccoladeItem] | None = Field(
+        None,
+        description="Each honor, newest year first, unknown years last.",
+        title="Items",
+    )
+    national_accolades: int | None = Field(
+        None,
+        description="National honors (All-American and the national trophies).",
+        title="National Accolades",
+    )
+    regional_accolades: int | None = Field(
+        None, description="All-Region honors.", title="Regional Accolades"
+    )
+    season: str | None = Field(
+        None,
+        description="The record's marker, 'accolades'; not a season year.",
+        title="Season",
+    )
+    total_accolades: int | None = Field(
+        None, description="Every honor in `items`.", title="Total Accolades"
+    )
+
+
 class AlertListResponse(BaseModel):
     """
     Envelope for GET /v1/alerts.
     """
 
     data: list[AlertSummary] = Field(..., title="Data")
+
+
+class AlertMatchEntry(BaseModel):
+    """
+    A portal entry that matched an alert.
+    """
+
+    id: int = Field(..., title="Id")
+    matched_at: UtcDatetime | None = Field(None, title="Matched At")
+    player: AlertMatchPlayer | None = Field(
+        None,
+        description="Matched portal player: name, team, division, sport_path, status, is_grad_transfer.",
+    )
+
+
+class AlertMatchListResponse(BaseModel):
+    """
+    Envelope for GET /v1/alerts/{alert_id}/matches.
+    """
+
+    data: list[AlertMatchEntry] = Field(..., title="Data")
+
+
+class CareerStint(BaseModel):
+    """
+    One school of a player's career. The stint's own profile, honors and
+    seasons: what the athlete was at that school, never contact fields. A key
+    is absent when the stint holds nothing for it.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    accolades: list[Accolade] | None = Field(
+        None, description="This stint's own honors.", title="Accolades"
+    )
+    bio_url: str | None = Field(None, title="Bio Url")
+    class_level: str | None = Field(None, title="Class Level")
+    class_redshirt: bool | None = Field(
+        None, description="True when set; absent otherwise.", title="Class Redshirt"
+    )
+    class_year: str | None = Field(
+        None, description="As that school's roster publishes it.", title="Class Year"
+    )
+    conference: str | None = Field(None, title="Conference")
+    division: str | None = Field(None, title="Division")
+    headshot_url: str | None = Field(None, title="Headshot Url")
+    height: str | None = Field(None, title="Height")
+    is_current: bool | None = Field(
+        None, description="True for the newest school.", title="Is Current"
+    )
+    is_primary: bool | None = Field(
+        None,
+        description="True for the stint the person record is anchored on.",
+        title="Is Primary",
+    )
+    jersey_number: str | None = Field(None, title="Jersey Number")
+    latest_season: str | None = Field(
+        None, description="The newest roster season held.", title="Latest Season"
+    )
+    latest_season_label: str | None = Field(
+        None,
+        description="`latest_season` as it is read for the sport.",
+        title="Latest Season Label",
+    )
+    player_id: int | None = Field(
+        None,
+        description="The player record for this stint; GET /v1/players/{player_id}.",
+        title="Player Id",
+    )
+    position: str | None = Field(
+        None, description="As that school's roster publishes it.", title="Position"
+    )
+    position_codes: list[str] | None = Field(None, title="Position Codes")
+    region: str | None = Field(
+        None,
+        description="The stint's team region, for NJCAA and NCCAA teams, e.g. 'NJCAA Region IV'; null for every other team.",
+        title="Region",
+    )
+    roster_seasons: list[RosterSeason] | None = Field(
+        None,
+        description="This stint's roster seasons, newest first.",
+        title="Roster Seasons",
+    )
+    season_stats: Any | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated, removed on 2027-01-12: use `stats_by_season` and `stats_totals`.",
+        title="Season Stats",
+    )
+    seasons: list[str] | None = Field(
+        None,
+        description="The seasons with stats at this school, oldest first.",
+        title="Seasons",
+    )
+    stats_by_season: list[PlayerSeasonStats] | None = Field(
+        None,
+        description="One entry per season at this school, newest first.",
+        title="Stats By Season",
+    )
+    stats_totals: dict[str, Any] | None = Field(
+        None,
+        description="Totals across this stint's `stats_by_season`. Same fields as a season's `stats`.",
+        title="Stats Totals",
+    )
+    team: str | None = Field(None, description="The stint's school name.", title="Team")
+    team_id: int | None = Field(
+        None, description="The stint's team; GET /v1/teams/{team_id}.", title="Team Id"
+    )
+
+
+class CoachDetail(BaseModel):
+    """
+    One coach: identity, the full cross-school career (one entry per
+    program, newest first), and the playing career when the same person
+    played.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    career: list[dict[str, Any]] | None = Field(
+        None,
+        description="One entry per program, with its seasons and bio roles.",
+        title="Career",
+    )
+    coach: CoachIdentity | None = None
+    contacts_included: bool | None = Field(
+        None,
+        description="GET /v1/coaches/{coach_id} only: whether `coach.email` and `coach.phone` were released to this key. Absent on the app and MCP cards.",
+        title="Contacts Included",
+    )
+    contacts_unavailable_reason: str | None = Field(
+        None,
+        description="GET /v1/coaches/{coach_id} only: why contacts are withheld (`plan_required` or `key_scope_required`); null when included.",
+        title="Contacts Unavailable Reason",
+    )
+    player_ref: dict[str, Any] | None = Field(
+        None, description="Reference to the newest player stint.", title="Player Ref"
+    )
+    playing_career: list[dict[str, Any]] | None = Field(
+        None,
+        description="The person's player stints; absent when they never played on a roster we hold.",
+        title="Playing Career",
+    )
 
 
 class CoachStaffChange(BaseModel):
@@ -4797,7 +5970,7 @@ class CoachStaffChange(BaseModel):
     returns it now, for the latest season held.
     """
 
-    changed_at: AwareDatetime | None = Field(
+    changed_at: UtcDatetime | None = Field(
         None,
         description="When what this entry publishes last changed: a staff member added, removed or changed in any returned field, or the program discontinued or reinstated. Null for a program whose staff we have never held (these come first, and only when `since` is omitted).",
         title="Changed At",
@@ -4815,6 +5988,11 @@ class CoachStaffChange(BaseModel):
         None,
         description="Season of `staff`: the latest held. Null when no staff is held.",
         title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
     )
     staff: list[TeamCoachEntry] | None = Field(
         None,
@@ -4920,7 +6098,7 @@ class CommitmentEntry(BaseModel):
     conference: str | None = Field(
         None, description="The program's current conference.", title="Conference"
     )
-    decommitted_at: AwareDatetime | None = Field(
+    decommitted_at: UtcDatetime | None = Field(
         None, description="Status 'decommitted' only.", title="Decommitted At"
     )
     division: str | None = Field(
@@ -4934,19 +6112,19 @@ class CommitmentEntry(BaseModel):
         description="The year the athlete enters college, for a commitment whose sources give that instead of a high-school class (ice hockey, where players go through juniors first); `athlete.grad_year` is then null.",
         title="Entry Year",
     )
-    first_reported_after: AwareDatetime | None = Field(
+    first_reported_after: UtcDatetime | None = Field(
         None,
         description="For a commitment we found on a later pass over a source: that source's previous complete pass, so the commitment appeared between this time and `first_reported_at`. Null for one already listed when we began reading the source.",
         title="First Reported After",
     )
-    first_reported_at: AwareDatetime = Field(
+    first_reported_at: UtcDatetime = Field(
         ...,
         description="When we first read the commitment from any source.",
         title="First Reported At",
     )
     gender: str = Field(..., examples=["women"], title="Gender")
     id: int = Field(..., description="Stable commitment id.", title="Id")
-    published_at: AwareDatetime = Field(
+    published_at: UtcDatetime = Field(
         ..., description="When the commitment entered this feed.", title="Published At"
     )
     region: str | None = Field(
@@ -4954,8 +6132,21 @@ class CommitmentEntry(BaseModel):
         description="The program's current region, for NJCAA and NCCAA programs: 'NJCAA Region IV'. Read live like `conference`; null for every other program, and in change-log entries and webhooks, which carry the commitment as published.",
         title="Region",
     )
-    school: CommitmentSchool
-    school_id: int | None = Field(None, title="School Id")
+    school: CommitmentSchool = Field(
+        ...,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `school_ref`, the one school shape every endpoint uses.",
+    )
+    school_id: int | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `school_ref`.",
+        title="School Id",
+    )
+    school_ref: SchoolRef | None = Field(
+        None,
+        description="The committed program's school, as GET /v1/schools/{school_id} and a team's `school` return it. The name, logo and state are read live, like `school`.",
+    )
     sources: list[CommitmentSourceRef] = Field(..., title="Sources")
     sport: str = Field(..., examples=["soccer"], title="Sport")
     sport_path: str = Field(..., examples=["womens-soccer"], title="Sport Path")
@@ -4966,8 +6157,12 @@ class CommitmentEntry(BaseModel):
     )
     team_id: int = Field(
         ...,
-        description="The committed program: GET /v1/teams/{team_id}.",
+        deprecated=True,
+        description="The committed program: GET /v1/teams/{team_id}. Deprecated (announced, no removal date yet): read `team_ref`.",
         title="Team Id",
+    )
+    team_ref: TeamRef | None = Field(
+        None, description="The committed program: id, name, logo, sport and division."
     )
 
 
@@ -5032,7 +6227,7 @@ class Eligibility(BaseModel):
     the rules and their sources.
     """
 
-    alternatives: list[dict[str, Any]] | None = Field(
+    alternatives: list[EligibilityAlternative] | None = Field(
         None,
         description="Other readings worth knowing: the other NCAA model, a pending rule (NAIA's five-season vote), or a two-year athlete's reading if they move to NCAA Division I.",
         title="Alternatives",
@@ -5144,6 +6339,180 @@ class FilterCatalogResponse(BaseModel):
     )
 
 
+class GameCompletenessPage(BaseModel):
+    """
+    GET /v1/coverage/completeness: one page of per sport, division and
+    season completeness rows (api/services/game_completeness.py, the same
+    figures the MCP tool get_data_completeness returns).
+    """
+
+    data: list[CompletenessRow] = Field(..., title="Data")
+    has_more: bool | None = Field(
+        False, description="True when another page is available.", title="Has More"
+    )
+    next_cursor: str | None = Field(
+        None,
+        description="Opaque cursor for the next page; null when there are no more results.",
+        examples=["eyJvZmZzZXQiOiAyNX0="],
+        title="Next Cursor",
+    )
+    not_applicable: list[SportWithoutGames] | None = Field(
+        None,
+        description="Sports asked for that have no games: golf (tournaments), swimming and diving (meets), track and field (meets and marks).",
+        title="Not Applicable",
+    )
+    pending: list[str] | None = Field(
+        None,
+        description="Sport paths whose figures are being computed for the first time; ask again in a few minutes.",
+        title="Pending",
+    )
+    total_rows: int = Field(
+        ..., description="Rows the filters name, across every page.", title="Total Rows"
+    )
+
+
+class GameFixture(BaseModel):
+    """
+    One game as listed by GET /v1/games — a side-anchored fixture (home/away,
+    never perspective-relative). A game between teams in different divisions is
+    visible in either division's scope.
+    """
+
+    attendance: int | None = Field(None, title="Attendance")
+    away_conference_record: str | None = Field(None, title="Away Conference Record")
+    away_is_exhibition: bool | None = Field(
+        False,
+        description="The away team's, as `home_is_exhibition`.",
+        title="Away Is Exhibition",
+    )
+    away_period_scores: list[int | None] | None = Field(
+        None,
+        description="The away side's, as `home_period_scores`.",
+        title="Away Period Scores",
+    )
+    away_score: int | None = Field(None, title="Away Score")
+    away_team_id: int | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `away_team_ref`.",
+        title="Away Team Id",
+    )
+    away_team_name: str | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `away_team_ref`.",
+        title="Away Team Name",
+    )
+    away_team_record: str | None = Field(None, title="Away Team Record")
+    away_team_ref: TeamRef | None = Field(
+        None, description="The away team, as `home_team_ref`."
+    )
+    boxscore_url: str | None = Field(
+        None,
+        description="The source's box score page, where it has one. A game can have a box score and no page (`has_boxscore` on GET /v1/games asks for the box score itself).",
+        title="Boxscore Url",
+    )
+    game_date: str | None = Field(
+        None, description="ISO date, e.g. '2025-10-18'.", title="Game Date"
+    )
+    game_time: str | None = Field(
+        None,
+        description="Start time as the school published it, usually local and usually without a time zone. Use `start_at` to compare or convert.",
+        title="Game Time",
+    )
+    home_conference_record: str | None = Field(None, title="Home Conference Record")
+    home_is_exhibition: bool | None = Field(
+        False,
+        description="True when the home team does not count this game in its record.",
+        title="Home Is Exhibition",
+    )
+    home_period_scores: list[int | None] | None = Field(
+        None,
+        description="The home side's score in each period or segment, in order: halves, quarters, innings, sets, then any overtime. An entry is null when that segment has no score: a half-inning the side did not bat (the home side in the last inning of a game it already led), or a segment the source lists without its points. Null when the source published no per-segment score for this side.",
+        title="Home Period Scores",
+    )
+    home_score: int | None = Field(None, title="Home Score")
+    home_team_id: int | None = Field(
+        None,
+        deprecated=True,
+        description="Team id; use with GET /v1/teams/{team_id}. Deprecated (announced, no removal date yet): read `home_team_ref`.",
+        title="Home Team Id",
+    )
+    home_team_name: str | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `home_team_ref`.",
+        title="Home Team Name",
+    )
+    home_team_record: str | None = Field(
+        None, description="Record at time of game.", title="Home Team Record"
+    )
+    home_team_ref: TeamRef | None = Field(
+        None,
+        description="The home team: id, name, logo, sport and division. Null when the home team is not one we track (`home_team_id` is null).",
+    )
+    id: int | None = Field(
+        None, description="Game id; use with GET /v1/games/{game_id}.", title="Id"
+    )
+    is_exhibition: bool | None = Field(
+        False,
+        description="True when the game is an exhibition for both sides. The two schools can disagree: a college's exhibition can count for its opponent. To count a team's record, leave out the games where its own side's flag is true.",
+        title="Is Exhibition",
+    )
+    location: str | None = Field(None, title="Location")
+    neutral_site: bool | None = Field(None, title="Neutral Site")
+    season: str | None = Field(
+        None, description="Championship year, e.g. '2025'.", title="Season"
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
+    sport_path: str | None = Field(
+        None, description="Gendered sport key, e.g. 'mens-soccer'.", title="Sport Path"
+    )
+    start_at: str | None = Field(
+        None,
+        description="Start instant (ISO 8601, UTC), read from `game_time` in the zone it names, else the home team's. Null when no start time has been published.",
+        title="Start At",
+    )
+    status: str | None = Field(
+        None,
+        description="scheduled | final | postponed | cancelled | forfeit. A documented vocabulary, not an enforced one: read an unlisted value as 'not one of these'.",
+        examples=["scheduled", "final", "postponed", "cancelled", "forfeit"],
+        title="Status",
+    )
+    venue: str | None = Field(None, title="Venue")
+    winner_ref: TeamRef | None = Field(
+        None,
+        description="The winning team, the same object as `home_team_ref` or `away_team_ref`. Null for ties, games not final and untracked winners.",
+    )
+    winner_team_id: int | None = Field(
+        None,
+        deprecated=True,
+        description="Null for ties (or an untracked winner). Deprecated (announced, no removal date yet): read `winner_ref`.",
+        title="Winner Team Id",
+    )
+
+
+class GamePage(BaseModel):
+    """
+    One page of games.
+    """
+
+    data: list[GameFixture] = Field(..., title="Data")
+    has_more: bool | None = Field(
+        False, description="True when another page is available.", title="Has More"
+    )
+    next_cursor: str | None = Field(
+        None,
+        description="Opaque cursor for the next page; null when there are no more results.",
+        examples=["eyJvZmZzZXQiOiAyNX0="],
+        title="Next Cursor",
+    )
+
+
 class GolfTournamentPage(BaseModel):
     """
     One page of golf tournaments, newest first.
@@ -5161,110 +6530,104 @@ class GolfTournamentPage(BaseModel):
     )
 
 
-class MovementEntry(BaseModel):
+class MovementCounterpart(BaseModel):
     """
-    One roster/coaching movement event. The default `status=published` feed
-    carries only events an editor (or the auto-publish policy) published; the
-    Enterprise `resolved` and `observed` tiers expose the underlying resolver
-    stream with its raw status, so a platform can act on same-day changes at
-    its own confidence threshold.
+    The other school in a resolved move: where the person came from on an
+    addition, where they went on a removal. Present only when resolution
+    named a different school; never inferred from career history.
     """
 
     coach_id: int | None = Field(
         None,
-        description="Coaches only: the staff record at `team_id` this movement is about, the `id` GET /v1/teams/{team_id}/coaches returns and `coach_id` in coach exports. Present whether or not the movement is linked to a person; null for players.",
+        description="Coaches only: the staff record at the other school that the move was confirmed to (`id` on GET /v1/teams/{team_id}/coaches, `coach_id` in coach exports). Set when the change was seen at both schools, or when the identity link names one staff record at the other team; null otherwise, and for players.",
         title="Coach Id",
     )
-    counterpart: MovementCounterpart | None = Field(
-        None,
-        description="The other school in the move: the origin on player_added and coach_added, the destination on player_removed and coach_removed. Null when resolution found none, and always null on title_changed.",
+    conference: str | None = Field(
+        None, description="Conference of the other school's team.", title="Conference"
     )
-    division: str | None = Field(None, title="Division")
-    event_type: str = Field(
-        ...,
-        description="player_added | player_removed | coach_added | coach_removed | title_changed. The resolved and observed tiers can also carry roster_rollover and attrs_changed.",
-        title="Event Type",
-    )
-    id: int = Field(
-        ...,
-        description="Unique within `kind` only: player and coach movements are numbered separately, so a player movement and a coach movement can share an id. A movement's key is (`kind`, `id`).",
-        title="Id",
-    )
-    ipeds_unitid: int | None = Field(
-        None,
-        description="Federal IPEDS UNITID of the school, when matched.",
-        title="Ipeds Unitid",
-    )
-    kind: str = Field(..., description="'player' or 'coach'.", title="Kind")
-    observed_at: AwareDatetime | None = Field(
-        None,
-        description="When the roster or staff page change was observed by the scraper.",
-        title="Observed At",
-    )
-    person_id: int | None = Field(
-        None,
-        description="Linked person, when the movement was resolved to one.",
-        title="Person Id",
-    )
-    published_at: AwareDatetime | None = Field(
-        None,
-        description="When the event entered the curated feed; null until it does.",
-        title="Published At",
-    )
-    resolution_kind: str | None = Field(
-        None, description="e.g. 'head_coach_change_confirmed'.", title="Resolution Kind"
-    )
-    resolution_status: str | None = Field(
-        None,
-        description="Raw resolver outcome. Players: linked_transfer | new_freshman | graduated | departed_unknown | roster_rollover | reappeared. Coaches: linked_move | new_hire | departed_unknown | title_change_confirmed (a title change checked and found real, e.g. a promotion to head coach). Either kind: pending (observed tier only). Dismissed events are never returned.",
-        title="Resolution Status",
-    )
-    resolved_at: AwareDatetime | None = Field(
-        None,
-        description="When identity resolution finished for this event.",
-        title="Resolved At",
+    division: str | None = Field(
+        None, description="Division of the other school's team.", title="Division"
     )
     school_id: int | None = Field(
         None,
-        description="School id; see GET /v1/schools/{school_id}.",
+        deprecated=True,
+        description="School id; see GET /v1/schools/{school_id}. Deprecated (announced, no removal date yet): read `school_ref`.",
         title="School Id",
     )
-    school_logo_url: str | None = Field(None, title="School Logo Url")
-    school_name: str | None = Field(None, title="School Name")
-    season: str | None = Field(None, title="Season")
+    school_logo_url: str | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `school_ref`.",
+        title="School Logo Url",
+    )
+    school_name: str | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `school_ref`.",
+        title="School Name",
+    )
+    school_ref: SchoolRef | None = Field(
+        None, description="The other school. Null when `school_id` is."
+    )
+    season: str | None = Field(
+        None,
+        description="The season that anchors the other side: the last season at the origin school for an addition, the first season at the destination for a removal.",
+        title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
+    sport_path: str | None = Field(
+        None, description="Sport of the other school's team.", title="Sport Path"
+    )
+    team_id: int | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `team_ref`.",
+        title="Team Id",
+    )
+    team_ref: TeamRef | None = Field(
+        None, description="The other school's team. Null when `team_id` is."
+    )
+
+
+class MovementTransfer(BaseModel):
+    """
+    The transfer edge behind a player movement, with both sides spelled
+    out so the direction never depends on the event type. The same record
+    GET /v1/transfers and GET /v1/persons/{person_id}/transfers return,
+    without the link evidence.
+    """
+
+    first_season_to: str | None = Field(
+        None,
+        description="First season at the destination school.",
+        title="First Season To",
+    )
+    from_conference: str | None = Field(None, title="From Conference")
+    from_division: str | None = Field(None, title="From Division")
+    from_team_id: int | None = Field(
+        None, description="Origin team id.", title="From Team Id"
+    )
+    from_team_ref: TeamRef | None = Field(
+        None, description="The origin team. Null when `from_team_id` is."
+    )
+    id: int | None = Field(
+        None, description="Transfer id; see GET /v1/transfers.", title="Id"
+    )
+    last_season_from: str | None = Field(
+        None, description="Last season at the origin school.", title="Last Season From"
+    )
     sport_path: str | None = Field(None, title="Sport Path")
-    status: str | None = Field(
-        None,
-        description="'published' (curated feed), 'resolved' (identity resolution finished, not editorially published), or 'pending' (observed, awaiting resolution).",
-        title="Status",
+    to_conference: str | None = Field(None, title="To Conference")
+    to_division: str | None = Field(None, title="To Division")
+    to_team_id: int | None = Field(
+        None, description="Destination team id.", title="To Team Id"
     )
-    subject: MovementSubject
-    team_id: int | None = Field(None, title="Team Id")
-    transfer: MovementTransfer | None = Field(
-        None,
-        description="That transfer edge with both sides named (`from_team_id`, `to_team_id`, divisions, conferences, seasons), so direction is the same on the arrival and the departure. Null when the movement has no transfer edge.",
-    )
-    transfer_id: int | None = Field(
-        None,
-        description="Transfer edge behind this movement (players): the one the arrival minted, which a departure shares with it.",
-        title="Transfer Id",
-    )
-
-
-class MovementPage(BaseModel):
-    """
-    One page of published movements.
-    """
-
-    data: list[MovementEntry] = Field(..., title="Data")
-    has_more: bool | None = Field(
-        False, description="True when another page is available.", title="Has More"
-    )
-    next_cursor: str | None = Field(
-        None,
-        description="Opaque cursor for the next page; null when there are no more results.",
-        examples=["eyJvZmZzZXQiOiAyNX0="],
-        title="Next Cursor",
+    to_team_ref: TeamRef | None = Field(
+        None, description="The destination team. Null when `to_team_id` is."
     )
 
 
@@ -5274,13 +6637,15 @@ class PlayerDetail(BaseModel):
     player is linked to a person) their cross-program career.
     """
 
-    accolades: Any | None = Field(
-        None, description="Awards and honors, when held.", title="Accolades"
+    accolades: list[Accolade] | None = Field(
+        None,
+        description="Awards and honors, when held. For a player linked to a person this is one merged record of every school's honors, `season` 'accolades'.",
+        title="Accolades",
     )
     bats: str | None = Field(
         None, description="Baseball and softball: 'L', 'R' or 'S'.", title="Bats"
     )
-    career: Any | None = Field(
+    career: list[CareerStint] | None = Field(
         None,
         description="When the player is linked to a person: one entry per school, in order, each with its own `stats_by_season` and `stats_totals`.",
         title="Career",
@@ -5357,6 +6722,10 @@ class PlayerDetail(BaseModel):
         description="Cross-program person id; use with GET /v1/persons/{person_id}.",
         title="Person Id",
     )
+    person_ref: PersonRef | None = Field(
+        None,
+        description="The athlete across programs: `person_id` with the name. Null when `person_id` is.",
+    )
     position: str | None = Field(
         None,
         description="The position as the school published it ('F', 'Fwd', 'Forward', 'M/F'). Spellings differ from school to school; read `positions` and `position_groups` for one value per sport.",
@@ -5414,11 +6783,28 @@ class PlayerDetail(BaseModel):
         description="Totals across `stats_by_season`: counting stats summed, headline rates recomputed from the totals, the rest null. Same fields as a season's `stats`.",
         title="Stats Totals",
     )
-    team: str | None = Field(None, description="Team/school name.", title="Team")
-    team_id: int | None = Field(
-        None, description="Team id; use with GET /v1/teams/{team_id}.", title="Team Id"
+    team: str | None = Field(
+        None,
+        deprecated=True,
+        description="Team/school name. Deprecated (announced, no removal date yet): read `team_ref`.",
+        title="Team",
     )
-    team_logo_url: str | None = Field(None, title="Team Logo Url")
+    team_id: int | None = Field(
+        None,
+        deprecated=True,
+        description="Team id; use with GET /v1/teams/{team_id}. Deprecated (announced, no removal date yet): read `team_ref`.",
+        title="Team Id",
+    )
+    team_logo_url: str | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `team_ref.logo_url`.",
+        title="Team Logo Url",
+    )
+    team_ref: TeamRef | None = Field(
+        None,
+        description="The team: `team_id` with its name, logo, sport and division, so one object stands for the team. Null when `team_id` is.",
+    )
     throws: str | None = Field(
         None, description="Baseball and softball: 'L' or 'R'.", title="Throws"
     )
@@ -5436,7 +6822,7 @@ class PlayerSeasonsResponse(BaseModel):
     athletes only.
     """
 
-    accolades: Any | None = Field(
+    accolades: list[Accolade] | None = Field(
         None, description="Awards and honors, when held.", title="Accolades"
     )
     season_stats: Any | None = Field(
@@ -5474,7 +6860,7 @@ class PortalSupplyChange(BaseModel):
     are all gone comes back with every count at zero.
     """
 
-    changed_at: AwareDatetime = Field(..., title="Changed At")
+    changed_at: UtcDatetime = Field(..., title="Changed At")
     revision: int = Field(..., title="Revision")
     supply: PortalSupplyEntry
 
@@ -5493,6 +6879,30 @@ class PortalSupplyChangePage(BaseModel):
         description="Opaque cursor for the next page; null when there are no more results.",
         examples=["eyJvZmZzZXQiOiAyNX0="],
         title="Next Cursor",
+    )
+
+
+class RankingPage(BaseModel):
+    """
+    GET /v1/rankings: the release read in each division in scope, and its
+    teams by division then rank. A page's lines key into `releases` by
+    `division`; the cursor holds the same releases to the last page.
+    """
+
+    data: list[RankedTeam] = Field(..., title="Data")
+    has_more: bool | None = Field(
+        False, description="True when another page is available.", title="Has More"
+    )
+    next_cursor: str | None = Field(
+        None,
+        description="Opaque cursor for the next page; null when there are no more results.",
+        examples=["eyJvZmZzZXQiOiAyNX0="],
+        title="Next Cursor",
+    )
+    releases: list[RankingReleaseRead] = Field(
+        ...,
+        description="The release read in each division of the scope that has one, by division.",
+        title="Releases",
     )
 
 
@@ -5583,9 +6993,14 @@ class RosterEntry(BaseModel):
         description="Family name, including any generational suffix; null as for `first_name`.",
         title="Last Name",
     )
+    listing_status: str | None = Field(
+        None,
+        description="On a roster whose `basis` is 'listed'. 'listed': the roster source lists this athlete. 'possible': the source lists an athlete whose identity is not settled yet, and this player is one of those it may be. Null on any other roster.",
+        title="Listing Status",
+    )
     membership_source: str | None = Field(
         None,
-        description="How we know this player was on the team that season. 'box_score': the player appears in the team's box scores that season, but no roster page we captured listed them (a season whose page was never captured, or a player later removed from it). Expect the name and the player's stats; position, class year, jersey, height and hometown are usually missing. 'portal_discovery': a transfer-portal entrant we matched to this team's live roster before the roster's own season rows were written. null: recorded before provenance tracking, overwhelmingly from the team's roster page or an association roster feed. Season rosters are a permanent record: players who left mid-season stay listed.",
+        description="How we know this player was on the team that season. 'box_score': the player appears in the team's box scores that season, but no roster page we captured listed them (a season whose page was never captured, or a player later removed from it). Expect the name and the player's stats; position, class year, jersey, height and hometown are usually missing. 'portal_discovery': a transfer-portal entrant we matched to this team's live roster before the roster's own season rows were written. null: recorded before provenance tracking, overwhelmingly from the team's roster page or an association roster feed. Season rosters are a permanent record: a player who left mid-season stays in the season (`include_departed=true`, or a past season), and leaves the current roster.",
         title="Membership Source",
     )
     name: str | None = Field(
@@ -5594,6 +7009,10 @@ class RosterEntry(BaseModel):
         title="Name",
     )
     person_id: int | None = Field(None, title="Person Id")
+    person_ref: PersonRef | None = Field(
+        None,
+        description="`person_id` with the player's name. Null when `person_id` is.",
+    )
     position: str | None = Field(
         None,
         description="The position as the school published it ('F', 'Fwd', 'Forward', 'M/F'). Spellings differ from school to school; read `positions` and `position_groups` for one value per sport.",
@@ -5627,6 +7046,11 @@ class RosterPage(BaseModel):
     One page of roster members from one season.
     """
 
+    basis: str | None = Field(
+        None,
+        description="'listed': the athletes the team's roster source listed at its newest complete read. 'season': everyone who was on the team at any point of the season (a past season, `include_departed=true`, or a team no complete read has listed yet). Null with no roster.",
+        title="Basis",
+    )
     coverage: str | None = Field(
         None,
         description="Why `data` is populated or empty. 'held': roster members for this season are returned. 'season_not_held': other seasons are held, not the one requested. 'none_listed': the program's source page was read and lists no players. 'not_collected': we have not read a source for this program yet, so an empty list says nothing about the program. 'not_sponsored': the school's athletics site does not list this sport. 'discontinued': the program stopped competing and nothing is held for it.",
@@ -5634,10 +7058,26 @@ class RosterPage(BaseModel):
     )
     data: list[RosterEntry] = Field(..., title="Data")
     freshness: FreshnessInfo | None = Field(
-        None, description="When this team's roster page was last read."
+        None,
+        description="When this team's roster page was last read (see `latest_season`).",
     )
     has_more: bool | None = Field(
         False, description="True when another page is available.", title="Has More"
+    )
+    latest_season: str | None = Field(
+        None,
+        description="The season of the team's current roster: the one its roster source lists, or without a listing the newest season holding at least half the team's usual squad. It is not `season` when another one was asked for. Null for track and field, or when no roster is held.",
+        title="Latest Season",
+    )
+    latest_season_count: int | None = Field(
+        None,
+        description="How many athletes the current roster holds: its 'listed' entries and the athletes counted in `unidentified_count`. Null as for `latest_season`.",
+        title="Latest Season Count",
+    )
+    listed_at: UtcDatetime | None = Field(
+        None,
+        description="When the listing behind the current roster was read in full. Null without one.",
+        title="Listed At",
     )
     next_cursor: str | None = Field(
         None,
@@ -5654,6 +7094,16 @@ class RosterPage(BaseModel):
         None,
         description="Season of the returned roster; null when no roster is held.",
         title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
+    unidentified_count: int | None = Field(
+        None,
+        description="Athletes the source lists whose identity is not settled yet. Each is one athlete, and the players it may be are the entries whose `listing_status` is 'possible', which can be more or fewer. Null when `basis` is not 'listed'.",
+        title="Unidentified Count",
     )
 
 
@@ -5690,6 +7140,9 @@ class SchoolDetail(BaseModel):
         description="Federal IPEDS UNITID (NCES), when matched.",
         title="Ipeds Unitid",
     )
+    logo_url: str | None = Field(
+        None, description="The school's logo, when held.", title="Logo Url"
+    )
     name: str | None = Field(None, title="Name")
     profile: SchoolProfile | None = Field(
         None,
@@ -5716,8 +7169,17 @@ class SchoolDiscoveryResponse(BaseModel):
     more_candidates: int | bool | None = Field(False, title="More Candidates")
     next_step: str = Field(..., title="Next Step")
     notes: list[str] | None = Field(None, title="Notes")
-    passed_over: list[dict[str, Any]] | None = Field(None, title="Passed Over")
+    passed_over: list[PassedOverSchool] | None = Field(
+        None,
+        description="Schools the match set aside, so the choice can be checked.",
+        title="Passed Over",
+    )
     query: str | None = Field(None, title="Query")
+    searched_team_ids: list[int] | None = Field(
+        None,
+        description="On a search filtered by school: the program ids this name or id filtered the rows on. Several when the text names several schools; empty when it matched none in scope.",
+        title="Searched Team Ids",
+    )
     selected: DiscoveryCandidate | None = Field(
         None,
         description="Automatically identified institution, or null when context must select a candidate.",
@@ -5773,6 +7235,11 @@ class SwimMeetDetail(BaseModel):
         None,
         description="Season by championship year: '2027' is 2026-27.",
         title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
     )
     start_date: date_aliased | None = Field(None, title="Start Date")
     team_scores: list[SwimTeamScore] | None = Field(
@@ -5888,7 +7355,7 @@ class SwimSummary(BaseModel):
     discipline: str | None = Field(
         None, description="'swimmer', 'diver' or 'both'.", title="Discipline"
     )
-    dive_bests: list[dict[str, Any]] | None = Field(
+    dive_bests: list[DiveBest] | None = Field(
         None,
         description="Career best per diving event: event_code, board, dives, points. 6-dive and 11-dive scores never compare.",
         title="Dive Bests",
@@ -6029,6 +7496,11 @@ class TennisMatch(BaseModel):
         description="Season by championship year: '2027' is 2026-27.",
         title="Season",
     )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
     sets: list[TennisMatchSet] | None = Field(None, title="Sets")
     side1: TennisMatchSide
     side2: TennisMatchSide
@@ -6070,12 +7542,156 @@ class TransferListResponse(BaseModel):
     data: list[TransferRecord] = Field(..., title="Data")
 
 
+class WebhookEndpointCreateRequest(BaseModel):
+    """
+    Register a webhook endpoint.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    description: constr(max_length=255) | None = Field(
+        None, description="A note for yourself.", title="Description"
+    )
+    event_types: list[str] = Field(
+        ...,
+        description="Event types the endpoint receives, e.g. 'commitment.updated' or 'player_movement.published'. The movement, commitment and portal supply types need a plan that includes them (the same rule as the console).",
+        examples=[["commitment.published", "commitment.updated"]],
+        min_length=1,
+        title="Event Types",
+    )
+    filters: WebhookFilters | None = Field(
+        None,
+        description="Sport and division scope for movement, commitment and portal supply events.",
+    )
+    url: constr(min_length=1, max_length=2048) = Field(
+        ...,
+        description="Where deliveries are POSTed. Must be https and resolve to a public address.",
+        examples=["https://hooks.example.com/magisterial"],
+        title="Url",
+    )
+
+
+class WebhookEndpointCreated(BaseModel):
+    """
+    A newly registered endpoint, with its signing secret.
+    """
+
+    consecutive_failures: int | None = Field(0, title="Consecutive Failures")
+    created_at: UtcDatetime = Field(..., title="Created At")
+    description: str | None = Field(None, title="Description")
+    disabled_at: UtcDatetime | None = Field(None, title="Disabled At")
+    enabled: bool = Field(
+        ...,
+        description="false when paused, or disabled after repeated failures.",
+        title="Enabled",
+    )
+    event_types: list[str] = Field(..., title="Event Types")
+    filters: WebhookFilters | None = None
+    id: UUID = Field(..., title="Id")
+    last_failure_at: UtcDatetime | None = Field(None, title="Last Failure At")
+    last_success_at: UtcDatetime | None = Field(None, title="Last Success At")
+    previous_secret_expires_at: UtcDatetime | None = Field(
+        None,
+        description="When the secret a rotation replaced stops signing; null when no overlap is open.",
+        title="Previous Secret Expires At",
+    )
+    project_id: UUID | None = Field(
+        None,
+        description="The project the endpoint is in (the project of the key that created it); null is Default.",
+        title="Project Id",
+    )
+    secret: str = Field(
+        ...,
+        description="The signing secret. Shown here once: store it now.",
+        examples=["whsec_4f1c..."],
+        title="Secret",
+    )
+    status: Status4 = Field(
+        ...,
+        description="'auto_disabled': turned off after repeated failed deliveries.",
+        title="Status",
+    )
+    url: str = Field(..., title="Url")
+
+
+class WebhookEndpointEntry(BaseModel):
+    """
+    A webhook endpoint. The signing secret is never part of it: it is shown once, when the
+    endpoint is created or its secret rotated.
+    """
+
+    consecutive_failures: int | None = Field(0, title="Consecutive Failures")
+    created_at: UtcDatetime = Field(..., title="Created At")
+    description: str | None = Field(None, title="Description")
+    disabled_at: UtcDatetime | None = Field(None, title="Disabled At")
+    enabled: bool = Field(
+        ...,
+        description="false when paused, or disabled after repeated failures.",
+        title="Enabled",
+    )
+    event_types: list[str] = Field(..., title="Event Types")
+    filters: WebhookFilters | None = None
+    id: UUID = Field(..., title="Id")
+    last_failure_at: UtcDatetime | None = Field(None, title="Last Failure At")
+    last_success_at: UtcDatetime | None = Field(None, title="Last Success At")
+    previous_secret_expires_at: UtcDatetime | None = Field(
+        None,
+        description="When the secret a rotation replaced stops signing; null when no overlap is open.",
+        title="Previous Secret Expires At",
+    )
+    project_id: UUID | None = Field(
+        None,
+        description="The project the endpoint is in (the project of the key that created it); null is Default.",
+        title="Project Id",
+    )
+    status: Status4 = Field(
+        ...,
+        description="'auto_disabled': turned off after repeated failed deliveries.",
+        title="Status",
+    )
+    url: str = Field(..., title="Url")
+
+
+class WebhookEndpointList(BaseModel):
+    """
+    Your endpoints, newest first. An account holds at most 10 per person, so the list is one page.
+    """
+
+    data: list[WebhookEndpointEntry] = Field(..., title="Data")
+
+
+class WebhookEndpointUpdateRequest(BaseModel):
+    """
+    Change an endpoint. Send only what changes; `filters: null` clears the scope.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    description: constr(max_length=255) | None = Field(None, title="Description")
+    enabled: bool | None = Field(
+        None,
+        description="false pauses deliveries; true resumes them, and re-enabling an endpoint that was disabled after repeated failures resets its failure count.",
+        title="Enabled",
+    )
+    event_types: EventTypes | None = Field(
+        None,
+        description="Event types the endpoint receives, e.g. 'commitment.updated' or 'player_movement.published'. The movement, commitment and portal supply types need a plan that includes them (the same rule as the console).",
+        title="Event Types",
+    )
+    filters: WebhookFilters | None = Field(
+        None, description="Sent as null, clears the scope; left out, keeps it."
+    )
+    url: constr(min_length=1, max_length=2048) | None = Field(None, title="Url")
+
+
 class CoachChangePage(BaseModel):
     """
     One page of GET /v1/coaches/changes.
     """
 
-    checkpoint: AwareDatetime | None = Field(
+    checkpoint: UtcDatetime | None = Field(
         None,
         description="Pass this as `since` on your next poll once you have read every page (`has_more` false). It is the newest change recorded when this page was read, so nothing recorded after it is missed; `since` is inclusive, so an entry can come back once more. Null before any change is recorded.",
         title="Checkpoint",
@@ -6110,7 +7726,7 @@ class CommitmentChange(BaseModel):
     'retracted'.
     """
 
-    changed_at: AwareDatetime = Field(
+    changed_at: UtcDatetime = Field(
         ...,
         description="When this revision was recorded. For revision 0 it is `first_reported_at`.",
         title="Changed At",
@@ -6150,43 +7766,200 @@ class CommitmentChangePage(BaseModel):
     )
 
 
-class MovementChange(BaseModel):
+class GameDetail(BaseModel):
     """
-    The current state of one movement that is, or was, in the published
-    feed, and when that state last changed. Apply it by the movement's key
-    (`movement.kind`, `movement.id`): store `movement` when `state` is
-    'published', remove what you hold when it is 'retracted'.
+    Everything held for a game. `game` is always present; the rest appears
+    only where held, and the extras vary by sport: soccer and basketball add
+    `shots`, football `drives`, ice hockey `penalties`, basketball
+    `team_scoring_attribution`, and a tennis
+    dual has no box score or play-by-play and carries `dual` (how the dual is
+    scored) and `lines` (each doubles and singles line) instead.
     """
 
-    changed_at: AwareDatetime = Field(
-        ...,
-        description="When this revision was recorded. For revision 0 it is the movement's `published_at`.",
-        title="Changed At",
+    model_config = ConfigDict(
+        extra="allow",
     )
-    movement: MovementEntry
-    reason: str | None = Field(
+    drives: list[GameDrive] | None = Field(
+        None, description="Football only.", title="Drives"
+    )
+    dual: dict[str, Any] | None = Field(
         None,
-        description="Retracted movements only. 'unpublished': withdrawn from the feed. 'dismissed': found not to be a real movement. 'deleted': the underlying event no longer exists.",
-        title="Reason",
+        description="Tennis duals only: how the dual is scored (`scoring_format`, `doubles_scoring`, ...).",
+        title="Dual",
     )
-    revision: int = Field(
-        ...,
-        description="Counts the changes to this movement since the change log began: 0 for a movement that has not changed since then, 1 for one first published after it, and one more for each correction, retraction or re-publication. Compare it with the revision you hold to tell whether an entry is news.",
-        title="Revision",
+    game: GameFixture | None = Field(
+        None, description="The fixture, as GET /v1/games lists it."
     )
-    state: str = Field(
-        ...,
-        description="'published': the movement is in the feed, and `movement` is its current form. 'retracted': it has left the feed, and `movement` is the last form it was published in.",
-        title="State",
+    lines: list[dict[str, Any]] | None = Field(
+        None,
+        description="Tennis duals only: each doubles and singles line with its home-perspective set scores.",
+        title="Lines",
+    )
+    penalties: list[dict[str, Any]] | None = Field(
+        None, description="Ice hockey only: each penalty.", title="Penalties"
+    )
+    play_by_play: list[GamePlay] | None = Field(
+        None, description="The plays, in order.", title="Play By Play"
+    )
+    player_stats: list[GamePlayerStatsRow] | None = Field(
+        None, description="Every player's box score line.", title="Player Stats"
+    )
+    recaps: list[GameRecap] | None = Field(
+        None, description="Each side's game recap, when published.", title="Recaps"
+    )
+    shots: list[GameShot] | None = Field(
+        None,
+        description="Soccer and basketball: every located shot, in order. Empty when the game has no shot chart.",
+        title="Shots",
+    )
+    team_scoring_attribution: list[GameTeamScoring] | None = Field(
+        None, description="Basketball only.", title="Team Scoring Attribution"
+    )
+    team_stats: list[GameTeamStatsRow] | None = Field(
+        None, description="Both sides' team box scores.", title="Team Stats"
     )
 
 
-class MovementChangePage(BaseModel):
+class GameSummary(BaseModel):
     """
-    One page of the movement change log, oldest change first.
+    A game with everything held for it, passed through under `detail`:
+    the fixture (`detail.game`), team/player box scores, play-by-play, and
+    (where covered) drives and recaps. Per-sport shapes vary.
     """
 
-    data: list[MovementChange] = Field(..., title="Data")
+    detail: GameDetail | None = Field(
+        None,
+        description="Complete game payload: `game` (the fixture), `team_stats`, `player_stats`, `play_by_play`, and per-sport extras (drives, recaps). Shape varies by sport: soccer and basketball add `shots`; ice hockey adds `penalties`; a tennis dual has no box score or play-by-play and carries `dual` (how the dual is scored) and `lines` (each doubles and singles line with its set scores) instead. Golf and swimming and diving are tournaments and meets, not head-to-head games, so they have no game ids.",
+    )
+    id: int | None = Field(None, description="Game id as requested.", title="Id")
+
+
+class MovementEntry(BaseModel):
+    """
+    One roster/coaching movement event. The default `status=published` feed
+    carries only events an editor (or the auto-publish policy) published; the
+    Enterprise `resolved` and `observed` tiers expose the underlying resolver
+    stream with its raw status, so a platform can act on same-day changes at
+    its own confidence threshold.
+    """
+
+    coach_id: int | None = Field(
+        None,
+        description="Coaches only: the staff record at `team_id` this movement is about, the `id` GET /v1/teams/{team_id}/coaches returns and `coach_id` in coach exports. Present whether or not the movement is linked to a person; null for players.",
+        title="Coach Id",
+    )
+    counterpart: MovementCounterpart | None = Field(
+        None,
+        description="The other school in the move: the origin on player_added and coach_added, the destination on player_removed and coach_removed. Null when resolution found none, and always null on title_changed.",
+    )
+    division: str | None = Field(None, title="Division")
+    event_type: str = Field(
+        ...,
+        description="player_added | player_removed | coach_added | coach_removed | title_changed. The resolved and observed tiers can also carry roster_rollover and attrs_changed.",
+        title="Event Type",
+    )
+    id: int = Field(
+        ...,
+        description="Unique within `kind` only: player and coach movements are numbered separately, so a player movement and a coach movement can share an id. A movement's key is (`kind`, `id`).",
+        title="Id",
+    )
+    ipeds_unitid: int | None = Field(
+        None,
+        deprecated=True,
+        description="Federal IPEDS UNITID of the school, when matched. Deprecated (announced, no removal date yet): read `school_ref`.",
+        title="Ipeds Unitid",
+    )
+    kind: str = Field(..., description="'player' or 'coach'.", title="Kind")
+    observed_at: UtcDatetime | None = Field(
+        None,
+        description="When the roster or staff page change was observed by the scraper.",
+        title="Observed At",
+    )
+    person_id: int | None = Field(
+        None,
+        description="Linked person, when the movement was resolved to one.",
+        title="Person Id",
+    )
+    person_ref: PersonRef | None = Field(
+        None,
+        description="`person_id` with the subject's name. Null when `person_id` is.",
+    )
+    published_at: UtcDatetime | None = Field(
+        None,
+        description="When the event entered the curated feed; null until it does.",
+        title="Published At",
+    )
+    resolution_kind: str | None = Field(
+        None, description="e.g. 'head_coach_change_confirmed'.", title="Resolution Kind"
+    )
+    resolution_status: str | None = Field(
+        None,
+        description="Raw resolver outcome. Players: linked_transfer | new_freshman | graduated | departed_unknown | roster_rollover | reappeared. Coaches: linked_move | new_hire | departed_unknown | title_change_confirmed (a title change checked and found real, e.g. a promotion to head coach). Either kind: pending (observed tier only). Dismissed events are never returned.",
+        title="Resolution Status",
+    )
+    resolved_at: UtcDatetime | None = Field(
+        None,
+        description="When identity resolution finished for this event.",
+        title="Resolved At",
+    )
+    school_id: int | None = Field(
+        None,
+        deprecated=True,
+        description="School id; see GET /v1/schools/{school_id}. Deprecated (announced, no removal date yet): read `school_ref`.",
+        title="School Id",
+    )
+    school_logo_url: str | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `school_ref`.",
+        title="School Logo Url",
+    )
+    school_name: str | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `school_ref`.",
+        title="School Name",
+    )
+    school_ref: SchoolRef | None = Field(None, description="The event's school.")
+    season: str | None = Field(None, title="Season")
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
+    )
+    sport_path: str | None = Field(None, title="Sport Path")
+    status: str | None = Field(
+        None,
+        description="'published' (curated feed), 'resolved' (identity resolution finished, not editorially published), or 'pending' (observed, awaiting resolution).",
+        title="Status",
+    )
+    subject: MovementSubject
+    team_id: int | None = Field(
+        None,
+        deprecated=True,
+        description="The event's team. Deprecated (announced, no removal date yet): read `team_ref`.",
+        title="Team Id",
+    )
+    team_ref: TeamRef | None = Field(
+        None, description="The event's team. Null when `team_id` is."
+    )
+    transfer: MovementTransfer | None = Field(
+        None,
+        description="That transfer edge with both sides named (`from_team_id`, `to_team_id`, divisions, conferences, seasons), so direction is the same on the arrival and the departure. Null when the movement has no transfer edge.",
+    )
+    transfer_id: int | None = Field(
+        None,
+        description="Transfer edge behind this movement (players): the one the arrival minted, which a departure shares with it.",
+        title="Transfer Id",
+    )
+
+
+class MovementPage(BaseModel):
+    """
+    One page of published movements.
+    """
+
+    data: list[MovementEntry] = Field(..., title="Data")
     has_more: bool | None = Field(
         False, description="True when another page is available.", title="Has More"
     )
@@ -6267,6 +8040,11 @@ class PlayerSummary(BaseModel):
         description="Family name, including any generational suffix; null as for `first_name`.",
         title="Last Name",
     )
+    listing_status: str | None = Field(
+        None,
+        description="Whether the team's current roster still holds this player, in a season under way. 'listed': the roster source lists them. 'possible': it lists an athlete whose identity is not settled yet, and this player is one of those it may be. 'not_listed': the player has stats for the team this season and the source does not list them now, so GET /v1/teams/{team_id}/roster leaves them out. Null for a finished season, for track and field, and for a team whose current roster we have no complete listing of.",
+        title="Listing Status",
+    )
     major: str | None = Field(None, title="Major")
     minor: str | None = Field(None, title="Minor")
     name: str | None = Field(
@@ -6278,6 +8056,10 @@ class PlayerSummary(BaseModel):
         None,
         description="Cross-program person id; use with GET /v1/persons/{person_id}.",
         title="Person Id",
+    )
+    person_ref: PersonRef | None = Field(
+        None,
+        description="The athlete across programs: `person_id` with the name. Null when `person_id` is.",
     )
     position: str | None = Field(
         None,
@@ -6302,7 +8084,14 @@ class PlayerSummary(BaseModel):
         title="Region",
     )
     season: str | None = Field(
-        None, description="Season the stats belong to, e.g. '2026'.", title="Season"
+        None,
+        description="Season of the row, e.g. '2026': the stats', or the roster's for a player with no stats that season.",
+        title="Season",
+    )
+    season_label: str | None = Field(
+        None,
+        description="`season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.",
+        title="Season Label",
     )
     secondary_school: HighSchoolRef | None = Field(
         None,
@@ -6320,21 +8109,38 @@ class PlayerSummary(BaseModel):
     )
     stats: dict[str, Any] | None = Field(
         None,
-        description="The season's stats under the field names GET /v1/filters/catalog lists for the sport (`stats_by_sport`), so a stat is filtered, sorted and read under one name. The fields are those of the stat schema for the row's `sport` (SoccerStats, BasketballStats, BaseballSoftballStats, VolleyballStats, FootballStats, LacrosseStats, IceHockeyStats, FieldHockeyStats, TennisStats, GolfStats; `x-schema-by-sport` maps them). Every stat field of the sport is present; null means the source did not publish it. Empty for track and field, which reports marks in `track`, and for swimming and diving, which has no season-stat table. Deprecated, removed on 2027-01-12: until then this object also carries the keys it held before 2026-10-09 (copies of the profile fields above, the soccer spellings 'sh%', 'sog%', 'sv%', 'yc-rc', 'pg-pa', team-ranking keys and track keys). Read the typed fields instead.",
+        description="The season's stats under the field names GET /v1/filters/catalog lists for the sport (`stats_by_sport`), so a stat is filtered, sorted and read under one name. The fields are those of the stat schema for the row's `sport` (SoccerStats, BasketballStats, BaseballSoftballStats, VolleyballStats, FootballStats, LacrosseStats, IceHockeyStats, FieldHockeyStats, TennisStats, GolfStats; `x-schema-by-sport` maps them). Every stat field of the sport is present; null means the source did not publish it. Empty for track and field, which reports marks in `track`, and for swimming and diving, which has no season-stat table. Every stat is null for a rostered player who has no stats in the season. Deprecated, removed on 2027-01-12: until then this object also carries the keys it held before 2026-10-09 (copies of the profile fields above, the soccer spellings 'sh%', 'sog%', 'sv%', 'yc-rc', 'pg-pa', team-ranking keys and track keys). Read the typed fields instead.",
         title="Stats",
     )
     swim: SwimSummary | None = Field(
         None, description="Swimming and diving athletes only."
     )
-    team: str | None = Field(None, description="Team/school name.", title="Team")
-    team_id: int | None = Field(
-        None, description="Team id; use with GET /v1/teams/{team_id}.", title="Team Id"
+    team: str | None = Field(
+        None,
+        deprecated=True,
+        description="Team/school name. Deprecated (announced, no removal date yet): read `team_ref`.",
+        title="Team",
     )
-    team_logo_url: str | None = Field(None, title="Team Logo Url")
+    team_id: int | None = Field(
+        None,
+        deprecated=True,
+        description="Team id; use with GET /v1/teams/{team_id}. Deprecated (announced, no removal date yet): read `team_ref`.",
+        title="Team Id",
+    )
+    team_logo_url: str | None = Field(
+        None,
+        deprecated=True,
+        description="Deprecated (announced, no removal date yet): read `team_ref.logo_url`.",
+        title="Team Logo Url",
+    )
     team_ranking: TeamRanking | None = Field(
         None,
         deprecated=True,
         description="Deprecated, removed on 2027-01-12: always null. Read a team's national rankings from GET /v1/teams/{team_id}/rankings.",
+    )
+    team_ref: TeamRef | None = Field(
+        None,
+        description="The team: `team_id` with its name, logo, sport and division, so one object stands for the team. Null when `team_id` is.",
     )
     throws: str | None = Field(
         None, description="Baseball and softball: 'L' or 'R'.", title="Throws"
@@ -6350,7 +8156,7 @@ class RecruitFitPage(BaseModel):
     """
 
     athlete: RecruitFitAthlete
-    built_at: AwareDatetime | None = Field(
+    built_at: UtcDatetime | None = Field(
         None,
         description="When the oldest program input was built (hourly).",
         title="Built At",
@@ -6407,6 +8213,54 @@ class SwimMeetResultsPage(BaseModel):
         False, description="True when another page is available.", title="Has More"
     )
     meet_id: int = Field(..., title="Meet Id")
+    next_cursor: str | None = Field(
+        None,
+        description="Opaque cursor for the next page; null when there are no more results.",
+        examples=["eyJvZmZzZXQiOiAyNX0="],
+        title="Next Cursor",
+    )
+
+
+class MovementChange(BaseModel):
+    """
+    The current state of one movement that is, or was, in the published
+    feed, and when that state last changed. Apply it by the movement's key
+    (`movement.kind`, `movement.id`): store `movement` when `state` is
+    'published', remove what you hold when it is 'retracted'.
+    """
+
+    changed_at: UtcDatetime = Field(
+        ...,
+        description="When this revision was recorded. For revision 0 it is the movement's `published_at`.",
+        title="Changed At",
+    )
+    movement: MovementEntry
+    reason: str | None = Field(
+        None,
+        description="Retracted movements only. 'unpublished': withdrawn from the feed. 'dismissed': found not to be a real movement. 'deleted': the underlying event no longer exists.",
+        title="Reason",
+    )
+    revision: int = Field(
+        ...,
+        description="Counts the changes to this movement since the change log began: 0 for a movement that has not changed since then, 1 for one first published after it, and one more for each correction, retraction or re-publication. Compare it with the revision you hold to tell whether an entry is news.",
+        title="Revision",
+    )
+    state: str = Field(
+        ...,
+        description="'published': the movement is in the feed, and `movement` is its current form. 'retracted': it has left the feed, and `movement` is the last form it was published in.",
+        title="State",
+    )
+
+
+class MovementChangePage(BaseModel):
+    """
+    One page of the movement change log, oldest change first.
+    """
+
+    data: list[MovementChange] = Field(..., title="Data")
+    has_more: bool | None = Field(
+        False, description="True when another page is available.", title="Has More"
+    )
     next_cursor: str | None = Field(
         None,
         description="Opaque cursor for the next page; null when there are no more results.",

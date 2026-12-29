@@ -2,7 +2,7 @@
 
 The official Python library for the [Magisterial](https://magisterial.ai) developer API —
 college sports data across NCAA D1/D2/D3, NAIA, and NJCAA: players, teams, rosters,
-cross-program careers, games, the live transfer portal, and an agent-backed
+cross-program careers, games, rankings, transfers, and an agent-backed
 natural-language query endpoint.
 
 - Interactive API reference: https://api.magisterial.ai/v1/docs
@@ -38,8 +38,13 @@ for player in page.auto_paging_iter():
 # One player's full profile
 player = client.players.get(184223, sport="soccer", division="D3")
 
-# Live transfer portal (usage-billed; use `since` for incremental polling)
-portal = client.portal.list(sport="basketball", division="D1", status="INC")
+# Games, then one game's box score, play by play and shot chart
+games = client.games.list(sport="basketball", gender="men", division="D1", status="final")
+detail = client.games.get(games.data[0].id).detail
+threes = [s for s in detail.shots or [] if s.is_three and s.made]
+
+# A national ranking's latest release
+net = client.rankings.get(sport="basketball", gender="men", division="D1", ranking_system="NET")
 
 # Schools (cross-sport, cross-division institution identity), each with its
 # College Scorecard profile: admissions, SAT/ACT ranges, enrollment, cost
@@ -56,7 +61,7 @@ changes = client.commitments.changes(since="2026-11-01T00:00:00Z")
 supply = client.portal_supply.list(sport="soccer", gender="women", division="D1")
 supply_changes = client.portal_supply.changes(since="2026-11-01T00:00:00Z")
 
-# Recruit fit: score a soccer athlete against every program (Developer Pro and up)
+# Recruit fit: score an athlete against every program in their sport (Developer Pro and up)
 fit = client.recruit_fit.score(
     sport_path="womens-soccer", grad_year=2028, position="CM",
     home_state="MN", club_league="ECNL", target_divisions=["D1", "D2"],
@@ -265,6 +270,27 @@ more; never pass your own clock. A teams or coaches export records
 `changes_checkpoint` on its job: start polling from it and the feed picks up
 where the file ends. Exports also take `school_id` (and carry it on every
 row), and `teams.roster()` / `teams.coaches()` report `program_status`.
+
+## Following changes
+
+`client.events.list()` is one change log of everything your plan includes, and
+each entry is exactly what the webhook for it delivers. Read every page, store
+the last `next_cursor`, and send it as `after` next time; `wait` holds the
+request open until something happens.
+
+```python
+cursor = load_cursor()  # None on the first run
+while True:
+    for page in client.events.list(after=cursor, sport="basketball", wait=20).iter_pages():
+        for event in page:
+            handle(event.type, event.data)
+        cursor = page.next_cursor or cursor
+        save_cursor(cursor)
+```
+
+`client.webhook_endpoints` registers and manages the URLs events are pushed to:
+`create` (returns the signing secret once), `update`, `test`,
+`list_deliveries`, `replay` and `rotate_secret`.
 
 ## Listing by place
 
