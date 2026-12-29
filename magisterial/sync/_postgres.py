@@ -494,6 +494,14 @@ class PostgresSync:
         steps = self.feed.changes(self.version)
         first = next(steps, None)
         if first is None:
+            # --add expands the default tables into an explicit list. An old
+            # list can exclude the only table that changed. Recheck it before
+            # advancing past a new version, without polling on quiet rounds.
+            if (known and self.settings.add and self.settings.tables is None
+                    and self.feed.newest is not None and self.feed.newest > self.version):
+                self.feed.refresh_tables()
+                if self._prepare(self._wanted()):
+                    raise _PartNotHeld()
             return self._reach_newest()
         if known:
             self.feed.refresh_tables()

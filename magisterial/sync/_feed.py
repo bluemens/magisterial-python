@@ -184,7 +184,7 @@ class Feed:
         """The versions since ``after``, oldest first. When it ends you hold
         ``feed.newest``, whether or not anything matched your filters."""
         held: List[Change] = []
-        cursor, first_version = None, after
+        cursor = None
         while True:
             try:
                 page = self.client.sync.changes(after=after, **self.filters, limit=self._page_size, cursor=cursor)
@@ -200,11 +200,10 @@ class Feed:
             if not page.has_more:
                 if held:
                     yield Version(held[-1].version, tuple(held))
-                # A version published while the pages were read is in the next call's.
-                self.newest = page.version if cursor is None else first_version
+                # Every page reads through its own version. The last one may
+                # include changes published after the first page was read.
+                self.newest = page.version
                 return
-            if cursor is None:
-                first_version = page.version
             cursor = page.next_cursor
 
     # -- files -------------------------------------------------------------

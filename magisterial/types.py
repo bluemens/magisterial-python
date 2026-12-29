@@ -2753,9 +2753,9 @@ class PlayerSearchRequest(BaseModel):
         description="College institution IDs; every program in the requested scope.",
         title="School Id",
     )
-    season: str | list[str] | None = Field(
+    season: str | int | list[str | int] | None = Field(
         None,
-        description="Season to read, as its championship year, the label every response carries, e.g. '2025' (basketball's 2025-26 is '2026'); defaults to the current season. Rostered players who have not played follow those with stats, every stat null. One value, an array of values, or a comma-separated string (any of).",
+        description="Championship year as a string or integer, e.g. 2025. The response label is a string, e.g. '2025' (basketball's 2025-26 is '2026'). Defaults to the current season. Rostered players who have not played follow those with stats, every stat null. One value, an array of values, or a comma-separated string (any of).",
         title="Season",
     )
     sort_by: str | None = Field(
@@ -6474,7 +6474,7 @@ class GameFixture(BaseModel):
     )
     start_at: str | None = Field(
         None,
-        description="Start instant (ISO 8601, UTC), read from `game_time` in the zone it names, else the home team's. Null when no start time has been published.",
+        description="Start instant (ISO 8601, UTC), read from `game_time` in the zone it names, else the home team's. Null when the start time or its time zone is unknown.",
         title="Start At",
     )
     status: str | None = Field(

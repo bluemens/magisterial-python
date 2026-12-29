@@ -404,6 +404,35 @@ def test_a_table_published_later_is_picked_up(world, dsn):
         assert copy.settings.tables is None and copy.verify() == []
 
 
+def test_a_watcher_with_an_extra_discovers_a_new_table_as_the_only_change(world, dsn):
+    with PostgresSync(world, dsn, settings=Settings(add=("play-by-play",))) as copy:
+        copy.update()
+        world.specs["venues"] = table("venues", "venue_id:int name:text", key=("venue_id",))
+        world.now[("venues", MEN, ("D1",), "")] = [{"venue_id": 1, "name": "Oak Field"}]
+        world.publish()
+        assert copy.update() == world.version
+        assert query(dsn, "SELECT name FROM magisterial.venues") == [("Oak Field",)]
+        assert copy.verify() == []
+
+
+def test_the_last_page_reports_changes_published_during_pagination(world, monkeypatch):
+    original = world.changes
+
+    def changes(**filters):
+        page = original(**filters)
+        if page.has_more and not filters.get("cursor"):
+            world.now[("teams", MEN, ("D1",), "")][0]["name"] = "Changed while paging"
+            world.publish()
+        return page
+
+    monkeypatch.setattr(world, "changes", changes)
+    with Feed(world, page_size=1) as feed:
+        initial = world.version
+        steps = list(feed.changes(after=world.floor))
+        assert [s.version for s in steps] == [initial, initial + 1]
+        assert feed.newest == steps[-1].version
+
+
 def test_a_table_the_plan_gains_is_loaded_whole(world, dsn):
     world.specs["roster"]["available"] = False
     world.now, kept = {k: v for k, v in world.now.items() if k[0] != "roster"}, dict(world.now)
