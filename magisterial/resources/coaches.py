@@ -1,5 +1,5 @@
-# Coaches: the coaching-staff change feed, for keeping a coach directory in
-# sync without a request per team.
+# Coaches: one coach's career, and the coaching-staff change feed, for keeping
+# a coach directory in sync without a request per team.
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Awaitable, Callable, Optional, Union
 
 from .._pagination import AsyncPage, SyncPage
-from ..types import CoachChangePage, CoachStaffChange
+from ..types import CoachChangePage, CoachDetail, CoachStaffChange
 
 
 class CoachChangesPage(SyncPage[CoachStaffChange]):
@@ -131,6 +131,30 @@ class Coaches:
 
         return fetch(cursor)
 
+    def get(
+        self,
+        coach_id: int,
+        *,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
+        gender: Optional[str] = None,
+        on_behalf_of: Optional[int] = None,
+    ) -> CoachDetail:
+        """One coach: identity, current job and whole career, across every
+        sport and division, with ``playing_career`` when they also played.
+
+        `sport`, `gender` and `division` are optional: left out, they are
+        those of the coach's most recent job. ``coach.email`` and
+        ``coach.phone`` follow the same access as ``teams.coaches``."""
+        return self._client.get_model(
+            f"/v1/coaches/{coach_id}",
+            CoachDetail,
+            sport=sport,
+            division=division,
+            gender=gender,
+            on_behalf_of=on_behalf_of,
+        )
+
 
 class AsyncCoaches:
     def __init__(self, client) -> None:
@@ -184,3 +208,26 @@ class AsyncCoaches:
 
         return await fetch(cursor)
 
+    async def get(
+        self,
+        coach_id: int,
+        *,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
+        gender: Optional[str] = None,
+        on_behalf_of: Optional[int] = None,
+    ) -> CoachDetail:
+        """One coach: identity, current job and whole career, across every
+        sport and division, with ``playing_career`` when they also played.
+
+        `sport`, `gender` and `division` are optional: left out, they are
+        those of the coach's most recent job. ``coach.email`` and
+        ``coach.phone`` follow the same access as ``teams.coaches``."""
+        return await self._client.get_model(
+            f"/v1/coaches/{coach_id}",
+            CoachDetail,
+            sport=sport,
+            division=division,
+            gender=gender,
+            on_behalf_of=on_behalf_of,
+        )

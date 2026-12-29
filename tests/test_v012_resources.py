@@ -183,25 +183,6 @@ def test_players_search_sends_models_as_json_objects():
     }
 
 
-def test_portal_list_takes_a_datetime_until():
-    seen = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return httpx.Response(200, json={"data": [], "next_cursor": None, "has_more": False})
-
-    make_client(handler).portal.list(
-        sport="soccer",
-        division="D1",
-        until=dt.datetime(2026, 12, 6, tzinfo=dt.timezone.utc),
-        is_grad_transfer=True,
-        sort_by="initiated_date",
-    )
-    params = seen[0].url.params
-    assert params["until"] == "2026-12-06T00:00:00+00:00"
-    assert params["is_grad_transfer"] == "true"
-    assert params["sort_by"] == "initiated_date"
-
 
 def test_team_coaches_filters():
     seen = []

@@ -107,6 +107,7 @@ class Magisterial:
         from .resources.athletes import Athletes
         from .resources.coaches import Coaches
         from .resources.commitments import Commitments
+        from .resources.events import Events
         from .resources.exports import Exports
         from .resources.games import Games
         from .resources.golf import Golf
@@ -114,9 +115,9 @@ class Magisterial:
         from .resources.movements import Movements
         from .resources.persons import Persons
         from .resources.players import Players
-        from .resources.portal import Portal
         from .resources.portal_supply import PortalSupply
         from .resources.query import Query
+        from .resources.rankings import Rankings
         from .resources.recruit_fit import RecruitFit
         from .resources.reference import Reference
         from .resources.sandbox import Sandbox
@@ -125,6 +126,7 @@ class Magisterial:
         from .resources.teams import Teams
         from .resources.tennis import Tennis
         from .resources.transfers import Transfers
+        from .resources.webhook_endpoints import WebhookEndpoints
 
         self.reference = Reference(self)
         self.players = Players(self)
@@ -134,7 +136,6 @@ class Magisterial:
         self.persons = Persons(self)
         self.movements = Movements(self)
         self.games = Games(self)
-        self.portal = Portal(self)
         self.portal_supply = PortalSupply(self)
         self.recruit_fit = RecruitFit(self)
         self.query = Query(self)
@@ -148,6 +149,9 @@ class Magisterial:
         self.sandbox = Sandbox(self)
         self.high_schools = HighSchools(self)
         self.transfers = Transfers(self)
+        self.rankings = Rankings(self)
+        self.events = Events(self)
+        self.webhook_endpoints = WebhookEndpoints(self)
 
     # -- transport ---------------------------------------------------------
 
@@ -159,12 +163,15 @@ class Magisterial:
         params: Optional[Mapping[str, Any]] = None,
         json: Optional[Any] = None,
         retryable: Optional[bool] = None,
+        timeout: Optional[float] = None,
     ) -> Any:
         """Perform a request and return decoded JSON, retrying 429/5xx and
-        connection failures for idempotent (or explicitly retryable) calls."""
+        connection failures for idempotent (or explicitly retryable) calls.
+        `timeout` (seconds) replaces the client's for this request."""
         import time
 
         url = self._config.base_url + path
+        extra: Dict[str, Any] = {} if timeout is None else {"timeout": timeout}
         can_retry = (
             method in _IDEMPOTENT_METHODS if retryable is None else retryable
         )
@@ -179,6 +186,7 @@ class Magisterial:
                     params=_clean_params(params),
                     json=json,
                     headers=self._config.headers,
+                    **extra,
                 )
             except httpx.TimeoutException as exc:
                 last_exc = APITimeoutError()
@@ -245,6 +253,7 @@ class AsyncMagisterial:
         from .resources.athletes import AsyncAthletes
         from .resources.coaches import AsyncCoaches
         from .resources.commitments import AsyncCommitments
+        from .resources.events import AsyncEvents
         from .resources.exports import AsyncExports
         from .resources.games import AsyncGames
         from .resources.golf import AsyncGolf
@@ -252,9 +261,9 @@ class AsyncMagisterial:
         from .resources.movements import AsyncMovements
         from .resources.persons import AsyncPersons
         from .resources.players import AsyncPlayers
-        from .resources.portal import AsyncPortal
         from .resources.portal_supply import AsyncPortalSupply
         from .resources.query import AsyncQuery
+        from .resources.rankings import AsyncRankings
         from .resources.recruit_fit import AsyncRecruitFit
         from .resources.reference import AsyncReference
         from .resources.sandbox import AsyncSandbox
@@ -263,6 +272,7 @@ class AsyncMagisterial:
         from .resources.teams import AsyncTeams
         from .resources.tennis import AsyncTennis
         from .resources.transfers import AsyncTransfers
+        from .resources.webhook_endpoints import AsyncWebhookEndpoints
 
         self.reference = AsyncReference(self)
         self.players = AsyncPlayers(self)
@@ -272,7 +282,6 @@ class AsyncMagisterial:
         self.persons = AsyncPersons(self)
         self.movements = AsyncMovements(self)
         self.games = AsyncGames(self)
-        self.portal = AsyncPortal(self)
         self.portal_supply = AsyncPortalSupply(self)
         self.recruit_fit = AsyncRecruitFit(self)
         self.query = AsyncQuery(self)
@@ -286,6 +295,9 @@ class AsyncMagisterial:
         self.sandbox = AsyncSandbox(self)
         self.high_schools = AsyncHighSchools(self)
         self.transfers = AsyncTransfers(self)
+        self.rankings = AsyncRankings(self)
+        self.events = AsyncEvents(self)
+        self.webhook_endpoints = AsyncWebhookEndpoints(self)
 
     # -- transport ---------------------------------------------------------
 
@@ -297,10 +309,12 @@ class AsyncMagisterial:
         params: Optional[Mapping[str, Any]] = None,
         json: Optional[Any] = None,
         retryable: Optional[bool] = None,
+        timeout: Optional[float] = None,
     ) -> Any:
         import asyncio
 
         url = self._config.base_url + path
+        extra: Dict[str, Any] = {} if timeout is None else {"timeout": timeout}
         can_retry = (
             method in _IDEMPOTENT_METHODS if retryable is None else retryable
         )
@@ -315,6 +329,7 @@ class AsyncMagisterial:
                     params=_clean_params(params),
                     json=json,
                     headers=self._config.headers,
+                    **extra,
                 )
             except httpx.TimeoutException as exc:
                 last_exc = APITimeoutError()

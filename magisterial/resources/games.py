@@ -57,7 +57,9 @@ class Games:
         score ranges, and box-score availability. Id filters take one id or
         several comma-separated. `sort_by`: 'game_date' (default) |
         'attendance' | 'home_score' | 'away_score'; `sort_order`: 'ascending'
-        | 'descending' (default)."""
+        | 'descending' (default). `is_exhibition` says whether a game is an
+        exhibition, and `home_is_exhibition` / `away_is_exhibition` whether it
+        is one for that side's record."""
 
         def fetch(c: Optional[str]) -> SyncPage[GameFixture]:
             raw = self._client.request(
@@ -107,11 +109,16 @@ class Games:
         self,
         game_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
     ) -> GameSummary:
-        """One game with box score / play-by-play where covered."""
+        """One game: the fixture, both teams' and every player's box score, play
+        by play, and `shots` (basketball and soccer), where covered.
+
+        `sport`, `gender` and `division` are optional: left out, they are the
+        record's own. Given, a record outside them is a 404 that names the
+        scope it is in."""
         return self._client.get_model(
             f"/v1/games/{game_id}",
             GameSummary,
@@ -170,7 +177,9 @@ class AsyncGames:
         score ranges, and box-score availability. Id filters take one id or
         several comma-separated. `sort_by`: 'game_date' (default) |
         'attendance' | 'home_score' | 'away_score'; `sort_order`: 'ascending'
-        | 'descending' (default)."""
+        | 'descending' (default). `is_exhibition` says whether a game is an
+        exhibition, and `home_is_exhibition` / `away_is_exhibition` whether it
+        is one for that side's record."""
 
         async def fetch(c: Optional[str]) -> AsyncPage[GameFixture]:
             raw = await self._client.request(
@@ -220,11 +229,16 @@ class AsyncGames:
         self,
         game_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
     ) -> GameSummary:
-        """One game with box score / play-by-play where covered."""
+        """One game: the fixture, both teams' and every player's box score, play
+        by play, and `shots` (basketball and soccer), where covered.
+
+        `sport`, `gender` and `division` are optional: left out, they are the
+        record's own. Given, a record outside them is a 404 that names the
+        scope it is in."""
         return await self._client.get_model(
             f"/v1/games/{game_id}",
             GameSummary,
