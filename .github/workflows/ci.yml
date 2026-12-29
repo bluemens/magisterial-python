@@ -16,5 +16,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e . pytest anyio
-      - run: pytest -q
+      - run: pip install -e ".[sync]" pytest anyio
+      # The Sync tests start their own server from the runner's PostgreSQL.
+      - run: PG_BIN="$(ls -d /usr/lib/postgresql/*/bin | tail -1)" pytest -q

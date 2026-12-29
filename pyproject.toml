@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "magisterial"
-version = "0.13.0"
+version = "0.14.0"
 description = "Official Python SDK for the Magisterial college sports data API"
 readme = "README.md"
 license = "MIT"
@@ -26,6 +26,15 @@ dependencies = [
   "httpx>=0.24.0",
   "pydantic>=2.5.0",
 ]
+
+[project.optional-dependencies]
+sync = [
+  "psycopg[binary]>=3.1.18",
+  "pyarrow>=14.0.0",
+]
+
+[project.scripts]
+magisterial = "magisterial._cli:main"
 
 [project.urls]
 Homepage = "https://magisterial.ai"

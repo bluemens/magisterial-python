@@ -2753,9 +2753,9 @@ class PlayerSearchRequest(BaseModel):
         description="College institution IDs; every program in the requested scope.",
         title="School Id",
     )
-    season: str | list[str] | None = Field(
+    season: str | int | list[str | int] | None = Field(
         None,
-        description="Season to read, as its championship year, the label every response carries, e.g. '2025' (basketball's 2025-26 is '2026'); defaults to the current season. Rostered players who have not played follow those with stats, every stat null. One value, an array of values, or a comma-separated string (any of).",
+        description="Championship year as a string or integer, e.g. 2025. The response label is a string, e.g. '2025' (basketball's 2025-26 is '2026'). Defaults to the current season. Rostered players who have not played follow those with stats, every stat null. One value, an array of values, or a comma-separated string (any of).",
         title="Season",
     )
     sort_by: str | None = Field(
@@ -3194,7 +3194,7 @@ class RecruitFitAthlete(BaseModel):
 
 class Key(Enum):
     """
-    room: expected openings at the position. pipeline: recruits and roster from the athlete's state, region and (soccer) league. preferences: nearness to home. level: the athlete's league against the program's recent recruits, soccer only (not measured, so neutral, in every other sport). stability: coach tenure, first-year playing time and portal reliance.
+    room: expected openings at the position. pipeline: recruits and roster from the athlete's state, region and (soccer) league. preferences: nearness to home. level: how often players from the athlete's club league are found at programs of this division and strength, soccer only (not measured, so neutral, in every other sport). stability: coach tenure, first-year playing time and portal reliance.
     """
 
     room = "room"
@@ -3211,7 +3211,7 @@ class RecruitFitComponent(BaseModel):
 
     key: Key = Field(
         ...,
-        description="room: expected openings at the position. pipeline: recruits and roster from the athlete's state, region and (soccer) league. preferences: nearness to home. level: the athlete's league against the program's recent recruits, soccer only (not measured, so neutral, in every other sport). stability: coach tenure, first-year playing time and portal reliance.",
+        description="room: expected openings at the position. pipeline: recruits and roster from the athlete's state, region and (soccer) league. preferences: nearness to home. level: how often players from the athlete's club league are found at programs of this division and strength, soccer only (not measured, so neutral, in every other sport). stability: coach tenure, first-year playing time and portal reliance.",
         title="Key",
     )
     measured: bool = Field(
@@ -3229,17 +3229,21 @@ class RecruitFitComponent(BaseModel):
 
 class RecruitFitLevel(BaseModel):
     """
-    The athlete's league against the program's recent recruits.
+    The athlete's league: where its players go, and the program's own recent recruits.
     """
 
     above: float | None = Field(None, description="Share a level above.", title="Above")
     below: float | None = Field(None, description="Share a level below.", title="Below")
     measured: bool = Field(
         ...,
-        description="False unless the athlete's league and 2+ of the program's recruits' are known; always false outside soccer, which alone has club leagues.",
+        description="Whether the level part of the fit is measured: the athlete's league is one we have placed. Always false outside soccer, which alone has club leagues.",
         title="Measured",
     )
-    percentile: float | None = Field(None, title="Percentile")
+    percentile: float | None = Field(
+        None,
+        description="The athlete's league level among the program's recent recruits', with 2+ of theirs known.",
+        title="Percentile",
+    )
     same: float | None = Field(
         None,
         description="Share of recruits at the athlete's league level.",
@@ -4345,6 +4349,163 @@ class SwimTopEvent(BaseModel):
         None, description="'time' or 'points'.", title="Measurement Type"
     )
     name: str | None = Field(None, title="Name")
+
+
+class Kind3(Enum):
+    """
+    `delta`: the file holds only the rows that changed, each with an `_op` (`upsert`, `delete`, or for a table with a `scope`, `replace` and `clear`). `part`: the file is the whole part. `removed`: the part is gone.
+    """
+
+    delta = "delta"
+    part = "part"
+    removed = "removed"
+
+
+class Type1(Enum):
+    """
+    `json` columns hold JSON text in the files.
+    """
+
+    int = "int"
+    float = "float"
+    text = "text"
+    bool = "bool"
+    date = "date"
+    timestamp = "timestamp"
+    json = "json"
+
+
+class SyncColumn(BaseModel):
+    name: str = Field(..., title="Name")
+    type: Type1 = Field(
+        ..., description="`json` columns hold JSON text in the files.", title="Type"
+    )
+
+
+class SyncPart(BaseModel):
+    """
+    One file of the dataset: a table's rows for one set of sports and
+    divisions, one season and one month, as far as the table is divided.
+    """
+
+    bytes: int = Field(..., description="Size of the file.", title="Bytes")
+    checksum: str = Field(
+        ...,
+        description="Sum of the rows' `_hash` as a signed 64-bit integer, written as text because it is larger than a JavaScript number holds.",
+        title="Checksum",
+    )
+    divisions: list[str] = Field(..., title="Divisions")
+    id: int = Field(..., title="Id")
+    rows: int = Field(..., title="Rows")
+    season: str | None = Field(None, title="Season")
+    split: str | None = Field(
+        None,
+        description="The month of the games, for play-by-play.",
+        examples=["2026-09"],
+        title="Split",
+    )
+    sports: list[str] = Field(
+        ..., description="Empty: the part is not divided by sport.", title="Sports"
+    )
+    table: str = Field(..., title="Table")
+    url: str | None = Field(
+        None, description="Parquet file. The link works for an hour.", title="Url"
+    )
+    version: int = Field(
+        ..., description="The version that last changed this part.", title="Version"
+    )
+
+
+class SyncSnapshot(BaseModel):
+    """
+    The dataset as it is now, a page of parts at a time.
+    """
+
+    data: list[SyncPart] = Field(..., title="Data")
+    has_more: bool = Field(..., title="Has More")
+    next_cursor: str | None = Field(None, title="Next Cursor")
+    version: int = Field(
+        ...,
+        description="The newest version when the page was read. Keep the first page's: it is the `after` of your first GET /v1/sync/changes.",
+        title="Version",
+    )
+
+
+class SyncSports(BaseModel):
+    """
+    The sports this account syncs.
+    """
+
+    can_replace_at: UtcDatetime | None = Field(
+        None,
+        description="When a chosen sport can next be replaced. Null: now. Adding one while the plan has room is always possible.",
+        title="Can Replace At",
+    )
+    included: int | None = Field(
+        None,
+        description="Sports the plan includes. Null: every sport.",
+        title="Included",
+    )
+    sports: list[str] = Field(
+        ..., examples=[["mens-soccer", "womens-soccer"]], title="Sports"
+    )
+
+
+class SyncSportsRequest(BaseModel):
+    sports: list[str] = Field(
+        ...,
+        description="Sport paths, e.g. `mens-soccer`. Replaces the current list.",
+        examples=[["mens-soccer"]],
+        max_length=100,
+        title="Sports",
+    )
+
+
+class UnavailableReason(Enum):
+    plan_required = "plan_required"
+    key_scope_required = "key_scope_required"
+
+
+class SyncTableInfo(BaseModel):
+    """
+    One published table. Columns and tables are added over time and never
+    renamed or removed.
+    """
+
+    available: bool = Field(
+        ..., description="Whether this key can sync the table.", title="Available"
+    )
+    columns: list[SyncColumn] = Field(..., title="Columns")
+    description: str = Field(..., title="Description")
+    group: str | None = Field(None, examples=["play-by-play"], title="Group")
+    keep_deleted: bool = Field(
+        ...,
+        description="`magisterial sync` keeps a removed row of this table and sets its `deleted_at`, so rows of your own that name it still resolve.",
+        title="Keep Deleted",
+    )
+    key: list[str] = Field(
+        ...,
+        description="The columns that identify a row. Empty for a table with a `scope`.",
+        title="Key",
+    )
+    name: str = Field(..., examples=["players"], title="Name")
+    opt_in: bool = Field(
+        ...,
+        description="Large tables, left out unless you name them or their `group`.",
+        title="Opt In",
+    )
+    scope: str | None = Field(
+        None,
+        description="For a table whose rows are replaced together: the column they are replaced by, e.g. `game_id` for a box score.",
+        title="Scope",
+    )
+    unavailable_reason: UnavailableReason | None = Field(
+        None, title="Unavailable Reason"
+    )
+
+
+class SyncTables(BaseModel):
+    data: list[SyncTableInfo] = Field(..., title="Data")
 
 
 class TeamCoachEntry(BaseModel):
@@ -6313,7 +6474,7 @@ class GameFixture(BaseModel):
     )
     start_at: str | None = Field(
         None,
-        description="Start instant (ISO 8601, UTC), read from `game_time` in the zone it names, else the home team's. Null when no start time has been published.",
+        description="Start instant (ISO 8601, UTC), read from `game_time` in the zone it names, else the home team's. Null when the start time or its time zone is unknown.",
         title="Start At",
     )
     status: str | None = Field(
@@ -7211,6 +7372,35 @@ class SwimSummary(BaseModel):
     )
     top_event: SwimTopEvent | None = Field(
         None, description="Where the athlete's career best ranks highest in its event."
+    )
+
+
+class SyncChange(BaseModel):
+    """
+    What one version did to one part.
+    """
+
+    kind: Kind3 = Field(
+        ...,
+        description="`delta`: the file holds only the rows that changed, each with an `_op` (`upsert`, `delete`, or for a table with a `scope`, `replace` and `clear`). `part`: the file is the whole part. `removed`: the part is gone.",
+        title="Kind",
+    )
+    part: SyncPart = Field(
+        ...,
+        description="The part after this version. `bytes` and `url` are the change file's.",
+    )
+    rows: int = Field(..., description="Rows in the change file.", title="Rows")
+    version: int = Field(..., title="Version")
+
+
+class SyncChanges(BaseModel):
+    data: list[SyncChange] = Field(..., title="Data")
+    has_more: bool = Field(..., title="Has More")
+    next_cursor: str | None = Field(None, title="Next Cursor")
+    version: int = Field(
+        ...,
+        description="The newest version. Once `has_more` is false, everything up to it has been returned.",
+        title="Version",
     )
 
 

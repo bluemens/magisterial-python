@@ -180,6 +180,77 @@ staff = client.teams.coaches(
 `client.athletes.list()`, `.get()`, `.resend_invite()`, `.revoke()`, and
 `.list_access()` manage the grant lifecycle and its audit log.
 
+## Sync: the dataset in your own Postgres
+
+One command copies the dataset into your database and keeps it current, in a
+schema of its own next to your tables:
+
+```bash
+pip install "magisterial[sync]"
+export MAGISTERIAL_API_KEY=...
+magisterial sync --to "$DATABASE_URL" --sports mens-soccer,womens-soccer
+```
+
+The first run loads everything; after that, run it from a schedule, or leave it
+running with `--watch` (every 5 minutes; `--every 1h` for something else). A
+check that finds nothing new is one request. Game results and box scores are
+published within minutes of a change, the rest nightly. A stopped load carries
+on where it was, and the command remembers its settings, so later runs only
+need `--to` (or set `MAGISTERIAL_SYNC_DATABASE_URL`). Your database address
+stays on your machine.
+
+```sql
+SELECT p.name, s.goals
+FROM   magisterial.player_game_stats_soccer s
+JOIN   magisterial.players p USING (player_id)
+JOIN   my_app.watchlist w    USING (player_id);   -- your own table
+```
+
+- **Any plan can try it**: a test key copies the sandbox. Live data is part of
+  every paid plan: one sport on Plus, three on Premium, every sport from
+  Developer Pro up. Men's and women's count as one each. A chosen sport can be
+  replaced once a calendar month (`--replace-sports`).
+- **Choose what you keep** with `--sports`, `--divisions`, `--seasons`,
+  `--tables` and `--skip-columns players.high_school`. `--plan` shows the size
+  before anything is loaded; `--list-tables` shows what there is.
+- **Play-by-play** and individual **results** (track, swimming, golf, tennis)
+  are opt-in. Use `--add play-by-play` or `--add results` to include them
+  alongside the usual tables, including tables added later.
+- **Your tables are yours.** Only the `magisterial` schema is written to
+  (`--schema` renames it). Reference our ids from your own tables; edits made
+  inside ours are overwritten. Views and foreign keys onto it are left alone.
+- **Deletions**: a player, person, coach, team, school, conference or game
+  that is removed stays, with `deleted_at` set, so your references hold.
+  `id_redirects` says which id took its place. Rows of other tables go.
+- **New columns** are added for you; a column is never dropped.
+- `magisterial sync verify` checks row counts and recomputes checksums from
+  the values. Tables with skipped columns use stored checksums, as does
+  `--quick`. Stored checksums cannot detect manual edits to the values.
+  Use `--repair` to reload parts that differ.
+
+To put the rows somewhere other than Postgres, use the same feed directly:
+
+```python
+from magisterial import Magisterial
+from magisterial.sync import Feed
+
+with Feed(Magisterial(), sports=["mens-soccer"], tables=["players", "games"]) as feed:
+    version, parts = feed.parts()
+    for part in parts:
+        for row in feed.rows(part):
+            ...                                   # the first load
+
+    for step in feed.changes(after=version):      # later: what changed since
+        for change in step.changes:
+            if change.kind != "delta":
+                ...                               # remove the old part by change.part.id
+            for op, row in feed.operations(change):
+                ...                               # upsert, delete, replace, clear
+        version = step.version                    # keep it for the next time
+```
+
+`Dockerfile` in this repository runs the command as a container.
+
 ## Keeping a coach directory in sync
 
 `client.coaches.changes()` is the coaching staffs of a sport and division

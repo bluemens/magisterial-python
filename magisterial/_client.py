@@ -123,6 +123,7 @@ class Magisterial:
         from .resources.sandbox import Sandbox
         from .resources.schools import Schools
         from .resources.swim import Swim
+        from .resources.sync import Sync
         from .resources.teams import Teams
         from .resources.tennis import Tennis
         from .resources.transfers import Transfers
@@ -152,6 +153,7 @@ class Magisterial:
         self.rankings = Rankings(self)
         self.events = Events(self)
         self.webhook_endpoints = WebhookEndpoints(self)
+        self.sync = Sync(self)
 
     # -- transport ---------------------------------------------------------
 
@@ -269,6 +271,7 @@ class AsyncMagisterial:
         from .resources.sandbox import AsyncSandbox
         from .resources.schools import AsyncSchools
         from .resources.swim import AsyncSwim
+        from .resources.sync import AsyncSync
         from .resources.teams import AsyncTeams
         from .resources.tennis import AsyncTennis
         from .resources.transfers import AsyncTransfers
@@ -298,6 +301,7 @@ class AsyncMagisterial:
         self.rankings = AsyncRankings(self)
         self.events = AsyncEvents(self)
         self.webhook_endpoints = AsyncWebhookEndpoints(self)
+        self.sync = AsyncSync(self)
 
     # -- transport ---------------------------------------------------------
 
