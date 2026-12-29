@@ -5,6 +5,7 @@ scope."""
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import json
 
 import httpx
@@ -182,3 +183,13 @@ def test_async_pages_follow_the_cursor():
 
 def test_the_retired_portal_feed_is_gone():
     assert not hasattr(make_client(lambda r: httpx.Response(200, json={})), "portal")
+
+
+@pytest.mark.parametrize("sent", ["2026-12-29T11:52:56.822144", "2026-12-29T11:52:56.822144Z", "2026-12-29T06:52:56.822144-05:00"])
+def test_a_timestamp_is_always_aware_and_none_sent_means_utc(sent):
+    """GET /v1/transfers sends `created_at` without an offset; 0.12.0 refused
+    the whole page for it."""
+    payload = {"data": [{"id": 1, "created_at": sent}], "next_cursor": None, "has_more": False}
+    row = make_client(recording(payload, [])).transfers.list().data[0]
+    assert row.created_at == dt.datetime(2026, 12, 29, 11, 52, 56, 822144, tzinfo=dt.timezone.utc)
+    assert row.created_at.tzinfo is not None

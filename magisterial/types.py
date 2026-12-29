@@ -9,7 +9,6 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import (
-    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -18,6 +17,8 @@ from pydantic import (
     conint,
     constr,
 )
+
+from ._datetime import UtcDatetime
 from typing_extensions import TypeAliasType
 
 
@@ -141,7 +142,7 @@ class AlertSummary(BaseModel):
     A portal watch alert created via the API.
     """
 
-    created_at: AwareDatetime | None = Field(None, title="Created At")
+    created_at: UtcDatetime | None = Field(None, title="Created At")
     division: str | None = Field(None, title="Division")
     enabled: bool | None = Field(True, title="Enabled")
     filters: dict[str, Any] | None = Field(
@@ -150,7 +151,7 @@ class AlertSummary(BaseModel):
         title="Filters",
     )
     id: str = Field(..., title="Id")
-    last_evaluated_at: AwareDatetime | None = Field(
+    last_evaluated_at: UtcDatetime | None = Field(
         None,
         description="When the alert was last evaluated against the live portal feed.",
         title="Last Evaluated At",
@@ -478,12 +479,12 @@ class CommitmentSourceInfo(BaseModel):
         title="Date Kind",
     )
     homepage: str | None = Field(None, title="Homepage")
-    last_complete_read_at: AwareDatetime | None = Field(
+    last_complete_read_at: UtcDatetime | None = Field(
         None,
         description="Its most recent pass that read the source's whole listing (the passes that can withdraw a commitment).",
         title="Last Complete Read At",
     )
-    last_read_at: AwareDatetime | None = Field(
+    last_read_at: UtcDatetime | None = Field(
         None,
         description="Its most recent completed or partial source read. Failed attempts and reprocessing of stored observations do not advance this timestamp.",
         title="Last Read At",
@@ -520,7 +521,7 @@ class CommitmentSourceRef(BaseModel):
         description="What `date` means: 'announced' (the commit date the source publishes), 'recorded' (when the athlete logged it on the platform), 'added' (when an editor added it), 'published' (the date of the article that reported it).",
         title="Date Kind",
     )
-    first_seen_at: AwareDatetime = Field(
+    first_seen_at: UtcDatetime = Field(
         ...,
         description="When we first read it from this source.",
         title="First Seen At",
@@ -550,7 +551,7 @@ class CompletenessRow(BaseModel):
     """
 
     cancelled: int = Field(..., title="Cancelled")
-    computed_at: AwareDatetime = Field(
+    computed_at: UtcDatetime = Field(
         ..., description="When these figures were computed.", title="Computed At"
     )
     division: str | None = Field(
@@ -586,7 +587,7 @@ class CompletenessRow(BaseModel):
     forfeit: int = Field(..., title="Forfeit")
     games: int = Field(..., description="Games held, every status.", title="Games")
     gender: str = Field(..., description="'men' or 'women'.", title="Gender")
-    last_updated: AwareDatetime | None = Field(
+    last_updated: UtcDatetime | None = Field(
         ..., description="When a game in this cell last changed.", title="Last Updated"
     )
     other_status: int = Field(
@@ -738,7 +739,7 @@ class EventEntry(BaseModel):
     One entry of the public change log.
     """
 
-    created_at: AwareDatetime = Field(
+    created_at: UtcDatetime = Field(
         ..., description="When the event was recorded.", title="Created At"
     )
     data: dict[str, Any] = Field(
@@ -897,14 +898,14 @@ class ExportJobStatus(BaseModel):
         title="Billed Usd",
     )
     bytes: int | None = Field(None, description="Compressed file size.", title="Bytes")
-    changes_checkpoint: AwareDatetime | None = Field(
+    changes_checkpoint: UtcDatetime | None = Field(
         None,
         description="Teams and coaches exports: when the job was created, the newest coaching-staff change recorded. Pass it as `since` to GET /v1/coaches/changes to receive every staff change the file may not hold. Null for other datasets.",
         title="Changes Checkpoint",
     )
-    created_at: AwareDatetime | None = Field(None, title="Created At")
+    created_at: UtcDatetime | None = Field(None, title="Created At")
     dataset: str = Field(..., title="Dataset")
-    download_expires_at: AwareDatetime | None = Field(
+    download_expires_at: UtcDatetime | None = Field(
         None,
         description="When `download_url` stops working; poll again for a fresh one.",
         title="Download Expires At",
@@ -917,19 +918,19 @@ class ExportJobStatus(BaseModel):
     error: str | None = Field(
         None, description="Failure detail when status is 'failed'.", title="Error"
     )
-    expires_at: AwareDatetime | None = Field(
+    expires_at: UtcDatetime | None = Field(
         None,
         description="When the stored file is deleted (status becomes 'expired').",
         title="Expires At",
     )
     export_id: str = Field(..., title="Export Id")
-    finished_at: AwareDatetime | None = Field(None, title="Finished At")
+    finished_at: UtcDatetime | None = Field(None, title="Finished At")
     format: str = Field(..., title="Format")
     params: dict[str, Any] | None = Field(
         None, description="Echo of the requested scope and filters.", title="Params"
     )
     row_count: int | None = Field(None, title="Row Count")
-    started_at: AwareDatetime | None = Field(None, title="Started At")
+    started_at: UtcDatetime | None = Field(None, title="Started At")
     status: str = Field(
         ...,
         description="queued | running | succeeded | failed | expired",
@@ -1354,10 +1355,10 @@ class FreshnessInfo(BaseModel):
         description="Current refresh interval for this record, in hours.",
         title="Cadence Hours",
     )
-    changed_at: AwareDatetime | None = Field(None, title="Changed At")
-    checked_at: AwareDatetime | None = Field(None, title="Checked At")
-    next_check_at: AwareDatetime | None = Field(None, title="Next Check At")
-    observed_at: AwareDatetime | None = Field(None, title="Observed At")
+    changed_at: UtcDatetime | None = Field(None, title="Changed At")
+    checked_at: UtcDatetime | None = Field(None, title="Checked At")
+    next_check_at: UtcDatetime | None = Field(None, title="Next Check At")
+    observed_at: UtcDatetime | None = Field(None, title="Observed At")
 
 
 class GameDrive(BaseModel):
@@ -2265,7 +2266,7 @@ class ManagedAthleteAccessEntry(BaseModel):
     division: str | None = Field(None, title="Division")
     grant_id: str = Field(..., title="Grant Id")
     id: int = Field(..., title="Id")
-    occurred_at: AwareDatetime | None = Field(None, title="Occurred At")
+    occurred_at: UtcDatetime | None = Field(None, title="Occurred At")
     player_id: int | None = Field(None, title="Player Id")
     row_count: int | None = Field(0, title="Row Count")
     sport_path: str | None = Field(None, title="Sport Path")
@@ -2330,19 +2331,19 @@ class ManagedAthleteEntry(BaseModel):
         title="Athlete Email",
     )
     athlete_name: str | None = Field(None, title="Athlete Name")
-    consented_at: AwareDatetime | None = Field(None, title="Consented At")
-    created_at: AwareDatetime | None = Field(None, title="Created At")
+    consented_at: UtcDatetime | None = Field(None, title="Consented At")
+    created_at: UtcDatetime | None = Field(None, title="Created At")
     id: str = Field(
         ...,
         description="Grant id; use with the other /v1/athletes endpoints.",
         title="Id",
     )
-    invite_expires_at: AwareDatetime | None = Field(None, title="Invite Expires At")
-    invited_at: AwareDatetime | None = Field(None, title="Invited At")
+    invite_expires_at: UtcDatetime | None = Field(None, title="Invite Expires At")
+    invited_at: UtcDatetime | None = Field(None, title="Invited At")
     organization_name: str | None = Field(None, title="Organization Name")
     person_id: int | None = Field(None, title="Person Id")
     player_id: int | None = Field(None, title="Player Id")
-    revoked_at: AwareDatetime | None = Field(None, title="Revoked At")
+    revoked_at: UtcDatetime | None = Field(None, title="Revoked At")
     revoked_by: str | None = Field(
         None, description="org | athlete | admin, when revoked.", title="Revoked By"
     )
@@ -2871,7 +2872,7 @@ class PortalSupplyEntry(BaseModel):
     /v1/movements.
     """
 
-    changed_at: AwareDatetime = Field(
+    changed_at: UtcDatetime = Field(
         ...,
         description="Midnight UTC of `snapshot_date`. Counts are taken once a day and a change is dated by the day, never by the moment it happened.",
         title="Changed At",
@@ -3000,13 +3001,13 @@ class QueryRunStatus(BaseModel):
         description="Final answer text; present once the run is done.",
         title="Answer",
     )
-    created_at: AwareDatetime | None = Field(None, title="Created At")
+    created_at: UtcDatetime | None = Field(None, title="Created At")
     error: str | None = Field(
         None, description="Failure detail when status is 'error'.", title="Error"
     )
-    finished_at: AwareDatetime | None = Field(None, title="Finished At")
+    finished_at: UtcDatetime | None = Field(None, title="Finished At")
     run_id: str = Field(..., title="Run Id")
-    started_at: AwareDatetime | None = Field(None, title="Started At")
+    started_at: UtcDatetime | None = Field(None, title="Started At")
     status: str = Field(
         ..., description="queued | running | done | error | cancelled", title="Status"
     )
@@ -4039,7 +4040,7 @@ class SeasonSchedule(BaseModel):
         ...,
         description="Wins, losses and ties over `games_held` only. It is the team's record only when `status` is 'complete'. In soccer a game level after regulation and overtime is a tie even when a shootout picked a winner.",
     )
-    schedule_observed_at: AwareDatetime | None = Field(
+    schedule_observed_at: UtcDatetime | None = Field(
         None,
         description="When the team's published schedule was last read for this season.",
         title="Schedule Observed At",
@@ -4371,7 +4372,7 @@ class TeamCoachEntry(BaseModel):
     bio_url: str | None = Field(
         None, description="Coach bio page on the school site.", title="Bio Url"
     )
-    departed_at: AwareDatetime | None = Field(
+    departed_at: UtcDatetime | None = Field(
         None,
         description="When this person was confirmed gone from the program's staff page for this season (a coach let go or hired away mid-year). The row stays: it is the season's record. Null means still listed. For the program's staff now, keep rows where this is null.",
         title="Departed At",
@@ -4386,7 +4387,7 @@ class TeamCoachEntry(BaseModel):
         description="True when mail to `email` came back because the mailbox does not exist. Treat the address as dead until it changes. Null whenever `email` is.",
         title="Email Bounced",
     )
-    email_confirmed_at: AwareDatetime | None = Field(
+    email_confirmed_at: UtcDatetime | None = Field(
         None,
         description="When `email` was last confirmed: the school's staff page listed it, an official page published it, or mail to it was delivered. Null when never confirmed, or when it has bounced since. Null whenever `email` is withheld. A newer confirmation alone does not put a program in GET /v1/coaches/changes.",
         title="Email Confirmed At",
@@ -5178,7 +5179,7 @@ class TransferFeedRecord(BaseModel):
     One school-change edge in the bulk feed, with both schools named.
     """
 
-    created_at: AwareDatetime | None = Field(
+    created_at: UtcDatetime | None = Field(
         None,
         description="When the edge was recorded (UTC). The clock `since` filters on.",
         title="Created At",
@@ -5403,8 +5404,8 @@ class WebhookDeliveryEntry(BaseModel):
     """
 
     attempt_count: int | None = Field(0, title="Attempt Count")
-    created_at: AwareDatetime = Field(..., title="Created At")
-    delivered_at: AwareDatetime | None = Field(None, title="Delivered At")
+    created_at: UtcDatetime = Field(..., title="Created At")
+    delivered_at: UtcDatetime | None = Field(None, title="Delivered At")
     duration_ms: int | None = Field(None, title="Duration Ms")
     error: str | None = Field(None, title="Error")
     event_id: UUID = Field(
@@ -5416,8 +5417,8 @@ class WebhookDeliveryEntry(BaseModel):
     id: int = Field(
         ..., description="The delivery's own id (not the event's).", title="Id"
     )
-    last_attempt_at: AwareDatetime | None = Field(None, title="Last Attempt At")
-    next_attempt_at: AwareDatetime | None = Field(None, title="Next Attempt At")
+    last_attempt_at: UtcDatetime | None = Field(None, title="Last Attempt At")
+    next_attempt_at: UtcDatetime | None = Field(None, title="Next Attempt At")
     replay_id: UUID | None = Field(
         None,
         description="Set when the delivery came from a replay: the id the replay returned.",
@@ -5579,7 +5580,7 @@ class WebhookSecretRotateRequest(BaseModel):
 
 
 class WebhookSecretRotated(BaseModel):
-    previous_secret_expires_at: AwareDatetime | None = Field(
+    previous_secret_expires_at: UtcDatetime | None = Field(
         None,
         description="When the old secret stops signing; null when it was replaced at once.",
         title="Previous Secret Expires At",
@@ -5662,7 +5663,7 @@ class AlertMatchEntry(BaseModel):
     """
 
     id: int = Field(..., title="Id")
-    matched_at: AwareDatetime | None = Field(None, title="Matched At")
+    matched_at: UtcDatetime | None = Field(None, title="Matched At")
     player: AlertMatchPlayer | None = Field(
         None,
         description="Matched portal player: name, team, division, sport_path, status, is_grad_transfer.",
@@ -5808,7 +5809,7 @@ class CoachStaffChange(BaseModel):
     returns it now, for the latest season held.
     """
 
-    changed_at: AwareDatetime | None = Field(
+    changed_at: UtcDatetime | None = Field(
         None,
         description="When what this entry publishes last changed: a staff member added, removed or changed in any returned field, or the program discontinued or reinstated. Null for a program whose staff we have never held (these come first, and only when `since` is omitted).",
         title="Changed At",
@@ -5936,7 +5937,7 @@ class CommitmentEntry(BaseModel):
     conference: str | None = Field(
         None, description="The program's current conference.", title="Conference"
     )
-    decommitted_at: AwareDatetime | None = Field(
+    decommitted_at: UtcDatetime | None = Field(
         None, description="Status 'decommitted' only.", title="Decommitted At"
     )
     division: str | None = Field(
@@ -5950,19 +5951,19 @@ class CommitmentEntry(BaseModel):
         description="The year the athlete enters college, for a commitment whose sources give that instead of a high-school class (ice hockey, where players go through juniors first); `athlete.grad_year` is then null.",
         title="Entry Year",
     )
-    first_reported_after: AwareDatetime | None = Field(
+    first_reported_after: UtcDatetime | None = Field(
         None,
         description="For a commitment we found on a later pass over a source: that source's previous complete pass, so the commitment appeared between this time and `first_reported_at`. Null for one already listed when we began reading the source.",
         title="First Reported After",
     )
-    first_reported_at: AwareDatetime = Field(
+    first_reported_at: UtcDatetime = Field(
         ...,
         description="When we first read the commitment from any source.",
         title="First Reported At",
     )
     gender: str = Field(..., examples=["women"], title="Gender")
     id: int = Field(..., description="Stable commitment id.", title="Id")
-    published_at: AwareDatetime = Field(
+    published_at: UtcDatetime = Field(
         ..., description="When the commitment entered this feed.", title="Published At"
     )
     region: str | None = Field(
@@ -6698,7 +6699,7 @@ class PortalSupplyChange(BaseModel):
     are all gone comes back with every count at zero.
     """
 
-    changed_at: AwareDatetime = Field(..., title="Changed At")
+    changed_at: UtcDatetime = Field(..., title="Changed At")
     revision: int = Field(..., title="Revision")
     supply: PortalSupplyEntry
 
@@ -6912,7 +6913,7 @@ class RosterPage(BaseModel):
         description="How many athletes the current roster holds: its 'listed' entries and the athletes counted in `unidentified_count`. Null as for `latest_season`.",
         title="Latest Season Count",
     )
-    listed_at: AwareDatetime | None = Field(
+    listed_at: UtcDatetime | None = Field(
         None,
         description="When the listing behind the current roster was read in full. Null without one.",
         title="Listed At",
@@ -7387,9 +7388,9 @@ class WebhookEndpointCreated(BaseModel):
     """
 
     consecutive_failures: int | None = Field(0, title="Consecutive Failures")
-    created_at: AwareDatetime = Field(..., title="Created At")
+    created_at: UtcDatetime = Field(..., title="Created At")
     description: str | None = Field(None, title="Description")
-    disabled_at: AwareDatetime | None = Field(None, title="Disabled At")
+    disabled_at: UtcDatetime | None = Field(None, title="Disabled At")
     enabled: bool = Field(
         ...,
         description="false when paused, or disabled after repeated failures.",
@@ -7398,9 +7399,9 @@ class WebhookEndpointCreated(BaseModel):
     event_types: list[str] = Field(..., title="Event Types")
     filters: WebhookFilters | None = None
     id: UUID = Field(..., title="Id")
-    last_failure_at: AwareDatetime | None = Field(None, title="Last Failure At")
-    last_success_at: AwareDatetime | None = Field(None, title="Last Success At")
-    previous_secret_expires_at: AwareDatetime | None = Field(
+    last_failure_at: UtcDatetime | None = Field(None, title="Last Failure At")
+    last_success_at: UtcDatetime | None = Field(None, title="Last Success At")
+    previous_secret_expires_at: UtcDatetime | None = Field(
         None,
         description="When the secret a rotation replaced stops signing; null when no overlap is open.",
         title="Previous Secret Expires At",
@@ -7431,9 +7432,9 @@ class WebhookEndpointEntry(BaseModel):
     """
 
     consecutive_failures: int | None = Field(0, title="Consecutive Failures")
-    created_at: AwareDatetime = Field(..., title="Created At")
+    created_at: UtcDatetime = Field(..., title="Created At")
     description: str | None = Field(None, title="Description")
-    disabled_at: AwareDatetime | None = Field(None, title="Disabled At")
+    disabled_at: UtcDatetime | None = Field(None, title="Disabled At")
     enabled: bool = Field(
         ...,
         description="false when paused, or disabled after repeated failures.",
@@ -7442,9 +7443,9 @@ class WebhookEndpointEntry(BaseModel):
     event_types: list[str] = Field(..., title="Event Types")
     filters: WebhookFilters | None = None
     id: UUID = Field(..., title="Id")
-    last_failure_at: AwareDatetime | None = Field(None, title="Last Failure At")
-    last_success_at: AwareDatetime | None = Field(None, title="Last Success At")
-    previous_secret_expires_at: AwareDatetime | None = Field(
+    last_failure_at: UtcDatetime | None = Field(None, title="Last Failure At")
+    last_success_at: UtcDatetime | None = Field(None, title="Last Success At")
+    previous_secret_expires_at: UtcDatetime | None = Field(
         None,
         description="When the secret a rotation replaced stops signing; null when no overlap is open.",
         title="Previous Secret Expires At",
@@ -7500,7 +7501,7 @@ class CoachChangePage(BaseModel):
     One page of GET /v1/coaches/changes.
     """
 
-    checkpoint: AwareDatetime | None = Field(
+    checkpoint: UtcDatetime | None = Field(
         None,
         description="Pass this as `since` on your next poll once you have read every page (`has_more` false). It is the newest change recorded when this page was read, so nothing recorded after it is missed; `since` is inclusive, so an entry can come back once more. Null before any change is recorded.",
         title="Checkpoint",
@@ -7535,7 +7536,7 @@ class CommitmentChange(BaseModel):
     'retracted'.
     """
 
-    changed_at: AwareDatetime = Field(
+    changed_at: UtcDatetime = Field(
         ...,
         description="When this revision was recorded. For revision 0 it is `first_reported_at`.",
         title="Changed At",
@@ -7679,7 +7680,7 @@ class MovementEntry(BaseModel):
         title="Ipeds Unitid",
     )
     kind: str = Field(..., description="'player' or 'coach'.", title="Kind")
-    observed_at: AwareDatetime | None = Field(
+    observed_at: UtcDatetime | None = Field(
         None,
         description="When the roster or staff page change was observed by the scraper.",
         title="Observed At",
@@ -7693,7 +7694,7 @@ class MovementEntry(BaseModel):
         None,
         description="`person_id` with the subject's name. Null when `person_id` is.",
     )
-    published_at: AwareDatetime | None = Field(
+    published_at: UtcDatetime | None = Field(
         None,
         description="When the event entered the curated feed; null until it does.",
         title="Published At",
@@ -7706,7 +7707,7 @@ class MovementEntry(BaseModel):
         description="Raw resolver outcome. Players: linked_transfer | new_freshman | graduated | departed_unknown | roster_rollover | reappeared. Coaches: linked_move | new_hire | departed_unknown | title_change_confirmed (a title change checked and found real, e.g. a promotion to head coach). Either kind: pending (observed tier only). Dismissed events are never returned.",
         title="Resolution Status",
     )
-    resolved_at: AwareDatetime | None = Field(
+    resolved_at: UtcDatetime | None = Field(
         None,
         description="When identity resolution finished for this event.",
         title="Resolved At",
@@ -7965,7 +7966,7 @@ class RecruitFitPage(BaseModel):
     """
 
     athlete: RecruitFitAthlete
-    built_at: AwareDatetime | None = Field(
+    built_at: UtcDatetime | None = Field(
         None,
         description="When the oldest program input was built (hourly).",
         title="Built At",
@@ -8038,7 +8039,7 @@ class MovementChange(BaseModel):
     'published', remove what you hold when it is 'retracted'.
     """
 
-    changed_at: AwareDatetime = Field(
+    changed_at: UtcDatetime = Field(
         ...,
         description="When this revision was recorded. For revision 0 it is the movement's `published_at`.",
         title="Changed At",
