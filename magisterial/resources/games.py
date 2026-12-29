@@ -16,7 +16,7 @@ class Games:
         self,
         *,
         sport: str,
-        division: str,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
         team_id: Optional[int] = None,
         season: Optional[str] = None,
@@ -50,6 +50,8 @@ class Games:
     ) -> SyncPage[GameFixture]:
         """Games in a sport/division scope, newest first by default.
 
+        Pass `division` unless you supply one `team_id`. With one team and
+        no division, its division and gender are inferred.
         Filter by team (`team_id`, with `opponent_id` for a head-to-head),
         home, away or winning team, season, date range, status ('scheduled' |
         'final' | 'postponed' | 'cancelled' | 'forfeit'), conference,
@@ -136,7 +138,7 @@ class AsyncGames:
         self,
         *,
         sport: str,
-        division: str,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
         team_id: Optional[int] = None,
         season: Optional[str] = None,
@@ -170,6 +172,8 @@ class AsyncGames:
     ) -> AsyncPage[GameFixture]:
         """Games in a sport/division scope, newest first by default.
 
+        Pass `division` unless you supply one `team_id`. With one team and
+        no division, its division and gender are inferred.
         Filter by team (`team_id`, with `opponent_id` for a head-to-head),
         home, away or winning team, season, date range, status ('scheduled' |
         'final' | 'postponed' | 'cancelled' | 'forfeit'), conference,

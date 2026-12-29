@@ -263,6 +263,15 @@ def test_team_roster_season_survives_pagination():
 # -- 0.2.0 endpoints -----------------------------------------------------------
 
 
+def test_games_for_one_team_leave_division_and_gender_for_the_api():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert dict(request.url.params) == {"sport": "soccer", "team_id": "42"}
+        return json_response(200, {"data": [], "next_cursor": None, "has_more": False})
+
+    with make_client(handler) as client:
+        assert client.games.list(sport="soccer", team_id=42).data == []
+
+
 def test_games_list_paginates():
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.params["sport"] == "soccer"
