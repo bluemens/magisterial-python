@@ -186,12 +186,13 @@ export MAGISTERIAL_API_KEY=...
 magisterial sync --to "$DATABASE_URL" --sports mens-soccer,womens-soccer
 ```
 
-The first run loads everything; after that, run it from a schedule, or leave
-it running with `--watch` (every 5 minutes; `--every 1h` for something else).
-Game results and box scores are published within minutes of a change, the
-rest nightly. A stopped load carries on where it was, and the command
-remembers its settings, so later runs only need `--to` (or set
-`MAGISTERIAL_SYNC_DATABASE_URL`). Your database address stays on your machine.
+The first run loads everything; after that, run it from a schedule, or leave it
+running with `--watch` (every 5 minutes; `--every 1h` for something else). A
+check that finds nothing new is one request. Game results and box scores are
+published within minutes of a change, the rest nightly. A stopped load carries
+on where it was, and the command remembers its settings, so later runs only
+need `--to` (or set `MAGISTERIAL_SYNC_DATABASE_URL`). Your database address
+stays on your machine.
 
 ```sql
 SELECT p.name, s.goals

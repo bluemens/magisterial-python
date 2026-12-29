@@ -45,3 +45,8 @@ def row_checksum(row: Mapping[str, Any]) -> int:
 def add_checksums(checksums: Iterable[int]) -> int:
     total = sum(checksums) & 0xFFFFFFFFFFFFFFFF
     return total - 0x10000000000000000 if total >= 0x8000000000000000 else total
+
+
+def count(number: int, noun: str) -> str:
+    """'1 row', '2,000 rows'."""
+    return f"{number:,} {noun}{'' if number == 1 else 's'}"

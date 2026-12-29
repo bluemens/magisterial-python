@@ -13,9 +13,10 @@
 from __future__ import annotations
 
 import io
+import itertools
 import json
 from dataclasses import asdict, dataclass
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Set, Tuple
 
 import psycopg
 import pyarrow as pa
@@ -25,7 +26,7 @@ from psycopg import sql
 
 from .._client import Magisterial
 from ._feed import HASH, OP, Change, Feed, Part, StaleLink, SyncError, Table, Version, VersionExpired
-from ._rows import add_checksums, json_value, row_checksum
+from ._rows import add_checksums, count, json_value, row_checksum
 
 PART, DELETED = "_part", "deleted_at"
 STATE, PARTS = "_sync", "_sync_parts"
@@ -45,13 +46,15 @@ class AnotherSyncRunning(SyncError):
 @dataclass(frozen=True)
 class Settings:
     """What a copy holds. ``None`` is everything the key can sync (for
-    ``tables``: every table that is not opt-in). ``skip_columns`` are
-    'table.column', left out of the copy."""
+    ``tables``: every table that is not opt-in, new ones included as they are
+    published). ``add`` are tables or groups on top of those. ``skip_columns``
+    are 'table.column', left out of the copy."""
 
     sports: Optional[Tuple[str, ...]] = None
     divisions: Optional[Tuple[str, ...]] = None
     seasons: Optional[Tuple[str, ...]] = None
     tables: Optional[Tuple[str, ...]] = None
+    add: Tuple[str, ...] = ()
     skip_columns: Tuple[str, ...] = ()
 
     @classmethod
@@ -103,7 +106,7 @@ class PostgresSync:
         except psycopg.Error as exc:
             raise SyncError(f"Could not connect to the database: {str(exc).strip()}") from None
         self.version: Optional[int] = None
-        self._updated = False
+        self._planned = False
         self.settings = settings or Settings()
         self._saved: Optional[Settings] = None
         self._load_state()
@@ -137,17 +140,18 @@ class PostgresSync:
         return [(n, k) for n, k in table.columns if n not in skipped]
 
     def _wanted(self) -> List[Table]:
-        """The tables these settings cover."""
+        """The tables these settings cover, which the feed is then asked for."""
         every = self.feed.tables()
-        chosen = self.settings.tables
+        chosen, add = self.settings.tables, self.settings.add
+        groups = {t.group for t in every.values() if t.group}
+        unknown = [n for n in (*(chosen or ()), *add) if n not in every and n not in groups]
+        if unknown:
+            raise SyncError(f"Unknown tables: {', '.join(unknown)}. `magisterial sync --list-tables` shows them.")
         if chosen is None:
-            wanted = [t for t in every.values() if t.available and not t.opt_in]
-        else:
-            groups = {t.group for t in every.values() if t.group}
-            unknown = [n for n in chosen if n not in every and n not in groups]
-            if unknown:
-                raise SyncError(f"Unknown tables: {', '.join(unknown)}. `magisterial sync --list-tables` shows them.")
-            wanted = [t for t in every.values() if t.name in chosen or t.group in chosen]
+            chosen = tuple(t.name for t in every.values() if t.available and not t.opt_in)
+        wanted = [t for t in every.values() if not {t.name, t.group}.isdisjoint((*chosen, *add))]
+        if add:
+            self.feed.filters["tables"] = ",".join(dict.fromkeys((*chosen, *add)))
         for name in self.settings.skip_columns:
             table, _, column = name.partition(".")
             if table not in every or column not in dict(every[table].columns):
@@ -192,9 +196,10 @@ class PostgresSync:
 
     # -- structure ---------------------------------------------------------
 
-    def _prepare(self, wanted: Sequence[Table]) -> None:
+    def _prepare(self, wanted: Sequence[Table]) -> bool:
         """Create what is missing: the schema, the tables, new columns. Nothing
-        is ever dropped."""
+        is ever dropped. Whether a table was created."""
+        created = False
         with self._transaction():
             exists = self.db.execute("SELECT to_regnamespace(%s) IS NOT NULL", (f'"{self.schema}"',)).fetchone()[0]
             if not exists:
@@ -208,7 +213,7 @@ class PostgresSync:
                                         "WHERE n.nspname = %s AND c.relkind IN ('r', 'p', 'v', 'm')",
                                         (self.schema,)).fetchone()[0]
                 if taken:
-                    raise SyncError(f"The schema {self.schema} already holds {taken} tables that Sync did not make. "
+                    raise SyncError(f"The schema {self.schema} already holds {count(taken, 'table')} that Sync did not make. "
                                     "Choose another with --schema.")
             self.db.execute(sql.SQL("CREATE TABLE IF NOT EXISTS {} (id int PRIMARY KEY, version bigint, "
                                     "settings jsonb NOT NULL, synced_at timestamptz NOT NULL)").format(self._table(STATE)))
@@ -228,6 +233,7 @@ class PostgresSync:
                             self.db.execute(sql.SQL("ALTER TABLE {} ADD COLUMN {} {}").format(
                                 self._table(table.name), sql.Identifier(name), sql.SQL(_TYPES[kind])))
                     continue
+                created = True
                 columns = [sql.SQL("{} {}").format(sql.Identifier(n), sql.SQL(_TYPES[k]))
                            for n, k in self._columns(table)]
                 columns += [sql.SQL("{} bigint").format(sql.Identifier(HASH)), sql.SQL("{} bigint").format(sql.Identifier(PART))]
@@ -242,6 +248,7 @@ class PostgresSync:
                 if table.scope:
                     self.db.execute(sql.SQL("CREATE INDEX ON {} ({})").format(
                         self._table(table.name), sql.Identifier(table.scope)))
+        return created
 
     def _index(self, wanted: Sequence[Table]) -> None:
         """Indexes for joining, after the load they would have slowed."""
@@ -353,11 +360,14 @@ class PostgresSync:
 
     def plan(self) -> List[Tuple[str, int, int]]:
         """(table, rows, bytes) still to download for a full comparison."""
+        self._wanted()
+        self._planned = True
         held = self._held() if self._exists() else {}
+        again = self._reloaded(self._saved or self.settings)
         totals: Dict[str, List[int]] = {}
         for part in self.feed.parts(links=False)[1]:
             have = held.get(part.id)
-            if have and (have.rows, have.checksum) == (part.rows, part.checksum):
+            if have and part.table not in again and (have.rows, have.checksum) == (part.rows, part.checksum):
                 continue
             total = totals.setdefault(part.table, [0, 0])
             total[0] += part.rows
@@ -370,11 +380,6 @@ class PostgresSync:
 
     def update(self) -> int:
         """Load the copy, or bring it up to date. The version it is at."""
-        if self._updated:
-            self.feed.refresh_tables()  # a long-running sync sees columns added since it started
-        self._updated = True
-        wanted = self._wanted()
-        self._prepare(wanted)
         if not self.needs_compare:
             try:
                 return self._follow()
@@ -382,6 +387,11 @@ class PostgresSync:
                 self.log("the copy is older than the changes kept; comparing it instead")
             except (StaleLink, _PartNotHeld):
                 self.log("comparing the copy with what is published")
+        if not self._planned:
+            self.feed.refresh_tables()  # a long-running sync sees columns added since it started
+        self._planned = False
+        wanted = self._wanted()
+        self._prepare(wanted)
         for attempt in range(20):  # each round keeps what the one before loaded
             try:
                 return self._compare(wanted)
@@ -425,7 +435,7 @@ class PostgresSync:
                 self._set_part(part, part.version)
             replaced.update(old)
             done[part.table] = done.get(part.table, 0) + part.rows
-            self.log(f"{part.table} {part.season or ''} {'/'.join(part.divisions)}: {done[part.table]:,} rows")
+            self.log(f"{part.table} {part.season or ''} {'/'.join(part.divisions)}: {count(done[part.table], 'row')}")
         gone = [h for h in held.values() if h.id not in seen and h.id not in replaced]
         every = self.feed.tables()
         for h in gone:
@@ -450,9 +460,14 @@ class PostgresSync:
                                "AND column_name = %s", (self.schema, table, column)).fetchone():
                 self.db.execute(sql.SQL("UPDATE {0} SET {1} = NULL WHERE {1} IS NOT NULL").format(
                     self._table(table), sql.Identifier(column)))
-        again = sorted({name.partition(".")[0] for name in then - now})
+        again = self._reloaded(before)
         if again:
-            self.db.execute(sql.SQL("UPDATE {} SET rows = -1 WHERE table_name = ANY(%s)").format(self._table(PARTS)), (again,))
+            self.db.execute(sql.SQL("UPDATE {} SET rows = -1 WHERE table_name = ANY(%s)").format(self._table(PARTS)),
+                            (sorted(again),))
+
+    def _reloaded(self, before: Settings) -> Set[str]:
+        """The tables to load again because a column they left out is wanted."""
+        return {name.partition(".")[0] for name in set(before.skip_columns) - set(self.settings.skip_columns)}
 
     def _covers(self, held: _Held, tables: Dict[str, Table]) -> bool:
         """Whether the settings still ask for what the part held."""
@@ -470,14 +485,30 @@ class PostgresSync:
             self.db.execute(sql.SQL("DELETE FROM {} WHERE part = ANY(%s)").format(self._table(PARTS)), (list(parts),))
 
     def _follow(self) -> int:
+        """Apply what changed. The tables are only asked for when something did,
+        so a sync with nothing to do is one request."""
         assert self.version is not None
-        tables = self.feed.tables()
-        held = self._held()
-        for step in self.feed.changes(self.version):
+        known = self.feed.listed is not None
+        if self.settings.add:
+            self._wanted()  # the feed is asked for these tables by name
+        steps = self.feed.changes(self.version)
+        first = next(steps, None)
+        if first is None:
+            return self._reach_newest()
+        if known:
+            self.feed.refresh_tables()
+        if self._prepare(self._wanted()):
+            raise _PartNotHeld()  # a table that is new here may have older rows
+        tables, held = self.feed.tables(), self._held()
+        for step in itertools.chain([first], steps):
             self._apply(step, tables, held)
             self.version = step.version
             touched = sorted({c.part.table for c in step.changes})
-            self.log(f"version {step.version}: {sum(c.rows for c in step.changes):,} rows in {', '.join(touched)}")
+            self.log(f"version {step.version}: {count(sum(c.rows for c in step.changes), 'row')} in {', '.join(touched)}")
+        return self._reach_newest()
+
+    def _reach_newest(self) -> int:
+        assert self.version is not None
         newest = self.feed.newest
         if newest is not None and newest > self.version:
             with self._transaction():
@@ -515,6 +546,7 @@ class PostgresSync:
         row's checksum out from its values; ``quick`` trusts the one stored
         beside them, as it must for a table with skipped columns. ``repair``
         loads those parts again."""
+        self._prepare(self._wanted())
         tables = self.feed.tables()
         skipped = {c.split(".", 1)[0] for c in self.settings.skip_columns}
         wrong = []
@@ -529,7 +561,7 @@ class PostgresSync:
                 rows, checksum = actual.get(h.id, (0, 0))
                 if (rows, checksum) != (h.rows, h.checksum):
                     wrong.append(Mismatch(name, h.id, rows, h.rows))
-            self.log(f"{name}: {sum(h.rows for h in parts):,} rows compared")
+            self.log(f"{name}: {count(sum(h.rows for h in parts), 'row')} compared")
         if wrong and repair:
             with self._transaction():
                 self.db.execute(sql.SQL("UPDATE {} SET rows = -1 WHERE part = ANY(%s)").format(self._table(PARTS)),

@@ -71,6 +71,14 @@ def _every(value: str) -> int:
     return seconds
 
 
+def _spoken(seconds: int) -> str:
+    for size, unit in ((3600, "hour"), (60, "minute"), (1, "second")):
+        if seconds % size == 0:
+            number = seconds // size
+            return f"every {unit}" if number == 1 else f"every {number:,} {unit}s"
+    raise AssertionError
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="magisterial", description="The magisterial command line.")
     parser.add_argument("--version", action="version", version=f"magisterial {__version__}")
@@ -131,7 +139,7 @@ def _choose_sports(client: Magisterial, wanted: Optional[Sequence[str]], replace
     _say(f"This account now syncs {', '.join(sorted(asked))}.")
 
 
-def _settings(args: argparse.Namespace, saved, tables):
+def _settings(args: argparse.Namespace, saved):
     """The saved settings with whatever was given on the command line."""
     from .sync import Settings
 
@@ -143,10 +151,9 @@ def _settings(args: argparse.Namespace, saved, tables):
     if args.skip_columns is not None:
         given["skip_columns"] = () if args.skip_columns in (["all"], ["none"]) else tuple(sorted(set(args.skip_columns)))
     base = saved or Settings()
-    if args.add:
-        usual = [t.name for t in tables().values() if t.available and not t.opt_in]
-        now = given.get("tables", base.tables)
-        given["tables"] = tuple(sorted(set(now if now is not None else usual) | set(args.add)))
+    if args.tables is not None or args.add:
+        # --tables says what to copy afresh; --add is on top of what there is.
+        given["add"] = tuple(sorted({*(base.add if args.tables is None else ()), *(args.add or ())}))
     return Settings(**{**{f: getattr(base, f) for f in Settings.__dataclass_fields__}, **given})
 
 
@@ -163,7 +170,7 @@ def _list_tables(client: Magisterial) -> int:
 
 def _show_plan(plan) -> int:
     for name, rows, size in plan:
-        _say(f"  {name:32} {rows:>13,} rows  {_size(size):>9}")
+        _say(f"  {name:32} {rows:>13,} {'row ' if rows == 1 else 'rows'}  {_size(size):>9}")
     total = sum(size for _, _, size in plan)
     _say(f"  to download: {_size(total)}" if plan else "  nothing to download")
     return total
@@ -191,7 +198,8 @@ def _once(copy, args: argparse.Namespace) -> None:
 
 def _sync(args: argparse.Namespace) -> int:
     try:
-        from .sync import Feed, PostgresSync
+        from .sync import PostgresSync
+        from .sync._rows import count
     except ImportError as exc:
         raise MagisterialError(str(exc)) from None
     client = Magisterial(max_retries=5, http_client=httpx.Client(timeout=60, event_hooks={"response": [_waiting]}))
@@ -200,51 +208,57 @@ def _sync(args: argparse.Namespace) -> int:
     if not args.to:
         raise MagisterialError(f"Say which database: --to postgresql://... or set {DATABASE_ENV}.")
 
-    listed = {}
-
-    def tables():
-        if not listed:
-            with Feed(client) as feed:
-                listed.update(feed.tables())
-        return listed
-
     with PostgresSync(client, args.to, schema=args.schema, log=lambda m: _say("  " + m)) as opened:
         saved = opened.settings if opened.has_settings else None
-    settings = _settings(args, saved, tables)
+    settings = _settings(args, saved)
     if args.action == "verify" and saved is None:
         raise MagisterialError(f"There is no copy in the schema {args.schema} yet.")
     _choose_sports(client, settings.sports, args.replace_sports)
 
     with PostgresSync(client, args.to, schema=args.schema, settings=settings, log=lambda m: _say("  " + m)) as copy:
-        copy.feed.use_tables(tables())
         _once(copy, args)
         if args.action == "verify":
             wrong = copy.verify(quick=args.quick, repair=args.repair)
             for m in wrong:
-                _say(f"  {m.table}: part {m.part} holds {m.rows:,} rows, published {m.expected_rows:,}"
+                _say(f"  {m.table}: part {m.part} holds {count(m.rows, 'row')}, published {m.expected_rows:,}"
                      + (", with different values" if m.rows == m.expected_rows else ""))
             if wrong and not args.repair:
-                _say(f"{len(wrong)} parts differ. Add --repair to load them again.")
+                _say("1 part differs. Add --repair to load it again." if len(wrong) == 1
+                     else f"{len(wrong):,} parts differ. Add --repair to load them again.")
                 return 1
-            _say("Repaired." if wrong else "Every row matches.")
+            _say("Repaired." if wrong else _matches(settings, args.quick))
             return 0
         if args.plan or not args.watch:
             return 0
-    return _watch(client, args, settings)
+        listed = copy.feed.listed
+    return _watch(client, args, settings, listed)
 
 
-def _watch(client: Magisterial, args: argparse.Namespace, settings) -> int:
+def _matches(settings, quick: bool) -> str:
+    """What was found equal, and no more than was compared."""
+    if quick:
+        return "Every stored checksum matches. Leave out --quick to compare the values."
+    partly = sorted({name.partition(".")[0] for name in settings.skip_columns})
+    if not partly:
+        return "Every row matches."
+    return (f"Every row matches. Only the stored checksums could be compared for {', '.join(partly)}, "
+            "which you copy without some columns.")
+
+
+def _watch(client: Magisterial, args: argparse.Namespace, settings, listed) -> int:
     """A connection per round, so a restarted database is no more than a missed one."""
     from .sync import PostgresSync, SyncError
 
-    _say(f"Watching, every {args.every // 60} minutes. Ctrl-C stops it; the next run carries on from here.")
+    _say(f"Watching, {_spoken(args.every)}. Ctrl-C stops it; the next run carries on from here.")
     failures = 0
     while True:
         time.sleep(args.every if not failures else min(args.every, 30 * 2 ** min(failures, 5)))
         try:
             with PostgresSync(client, args.to, schema=args.schema, settings=settings,
                               log=lambda m: _say(f"{time.strftime('%H:%M:%S')} {m}")) as copy:
+                copy.feed.use_tables(listed)
                 copy.update()
+                listed = copy.feed.listed
             failures = 0
         except RateLimitError as exc:
             if (exc.retry_after or 0) > 300:

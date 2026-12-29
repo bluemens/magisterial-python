@@ -53,6 +53,7 @@ class Publisher:
         self.now, self.parts, self.log = {}, {}, []
         self.version, self.next_part, self.floor, self.files = 100, 1, 100, 0
         self.stale = 0
+        self.asked = []  # the requests made, by name
         self.sync = self
         self.chosen, self.included, self.puts = [], None, []
 
@@ -120,6 +121,7 @@ class Publisher:
     # -- answering
 
     def tables(self):
+        self.asked.append("tables")
         return SimpleNamespace(data=[SimpleNamespace(**{
             **t, "columns": [SimpleNamespace(name=n, type=k) for n, k in t["columns"]]}) for t in self.specs.values()])
 
@@ -144,6 +146,7 @@ class Publisher:
         return SimpleNamespace(version=self.version, data=data, next_cursor=after, has_more=more)
 
     def changes(self, *, after, limit=None, cursor=None, **filters):
+        self.asked.append("changes")
         if after < self.floor or after > self.version:
             raise APIStatusError(httpx.Response(410, json={"error": {"code": "cursor_expired", "message": "too old"}}))
         items = [c for c in self.log if c.version > after and self._covers(c.part, filters)]
@@ -375,6 +378,45 @@ def test_a_new_column_is_added_and_filled(world, dsn):
     same(world, dsn)
 
 
+def test_nothing_new_costs_one_request(world, dsn):
+    sync(world, dsn)
+    world.asked.clear()
+    sync(world, dsn)
+    with PostgresSync(world, dsn) as copy:
+        copy.update()
+        copy.update()
+    assert world.asked == ["changes"] * 3
+
+
+def test_a_table_published_later_is_picked_up(world, dsn):
+    """Whether or not opt-in tables were added to the usual ones, and with the
+    rows it had before this copy first heard of it."""
+    sync(world, dsn, add=("play-by-play",))
+    world.specs["venues"] = table("venues", "venue_id:int name:text", key=("venue_id",))
+    world.now[("venues", MEN, ("D1",), "")] = [{"venue_id": i, "name": f"V{i}"} for i in range(1, 6)]
+    world.publish()
+    world.now[("teams", MEN, ("D1",), "")][0]["name"] = "Renamed"
+    world.publish()
+    sync(world, dsn)
+    assert query(dsn, "SELECT count(*) FROM magisterial.venues") == [(5,)]
+    assert query(dsn, "SELECT count(*) FROM magisterial.plays") == [(4,)]
+    with PostgresSync(world, dsn) as copy:
+        assert copy.settings.tables is None and copy.verify() == []
+
+
+def test_a_table_the_plan_gains_is_loaded_whole(world, dsn):
+    world.specs["roster"]["available"] = False
+    world.now, kept = {k: v for k, v in world.now.items() if k[0] != "roster"}, dict(world.now)
+    parts, world.parts = dict(world.parts), {k: v for k, v in world.parts.items() if k[0] != "roster"}
+    sync(world, dsn)
+    world.specs["roster"]["available"] = True
+    world.now, world.parts = kept, parts
+    world.now[("teams", MEN, ("D1",), "")][0]["name"] = "Renamed"
+    world.publish()
+    sync(world, dsn)
+    same(world, dsn)
+
+
 def test_a_file_from_before_a_column_loads_without_it(world, dsn):
     world.specs["teams"]["columns"].append(("mascot", "text"))
     sync(world, dsn)
@@ -550,6 +592,62 @@ def test_the_command_loads_remembers_and_verifies(world, dsn, command):
     same(world, dsn, sports="mens-soccer")
     command("--sports", "all")
     same(world, dsn)
+
+
+def test_what_is_added_stays_on_top_of_the_usual_tables(world, dsn, command):
+    def settings():
+        with PostgresSync(world, dsn) as copy:
+            return copy.settings.tables, copy.settings.add
+
+    command("--add", "play-by-play")
+    assert settings() == (None, ("play-by-play",))
+    command("--sports", "mens-soccer")
+    assert settings() == (None, ("play-by-play",))
+    command("--tables", "teams,players")
+    assert settings() == (("players", "teams"), ())
+    assert query(dsn, "SELECT count(*) FROM magisterial.plays") == [(0,)]
+    command("--tables", "all")
+    assert settings() == (None, ())
+    code, said = command("--add", "nothing-like-it")
+    assert code == 1 and "Unknown tables: nothing-like-it" in said
+
+
+def test_a_plan_counts_the_tables_a_column_brings_back(world, dsn, command):
+    command("--skip-columns", "players.name")
+    code, said = command("--skip-columns", "none", "--plan")
+    assert code == 0 and "players" in said and "nothing to download" not in said and "teams" not in said
+
+
+def test_verify_says_no_more_than_it_compared(dsn, command):
+    command("--skip-columns", "players.name")
+    said = command("verify")[1]
+    assert "Only the stored checksums could be compared for players" in said
+    assert "Every stored checksum matches" in command("verify", "--quick")[1]
+
+
+@pytest.mark.parametrize("given, spoken", [("5m", "every 5 minutes"), ("1m", "every minute"), ("90s", "every 90 seconds"),
+                                           ("1h", "every hour"), ("2h", "every 2 hours")])
+def test_how_often_it_watches_reads_right(given, spoken):
+    assert _cli._spoken(_cli._every(given)) == spoken
+
+
+def test_watching_asks_for_the_tables_only_when_something_changed(world, dsn, monkeypatch, capsys):
+    monkeypatch.setattr(_cli, "Magisterial", lambda **_: world)
+    rounds = []
+
+    def wait(_):
+        rounds.append(list(world.asked))
+        world.asked.clear()
+        if len(rounds) == 3:
+            world.now[("teams", MEN, ("D1",), "")][0]["name"] = "Renamed"
+            world.publish()
+        if len(rounds) == 5:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(_cli.time, "sleep", wait)
+    assert _cli.main(["sync", "--to", dsn, "--add", "play-by-play", "--watch"]) == 130
+    assert rounds[1:] == [["changes"], ["changes"], ["changes", "tables"], ["changes"]]
+    assert "Watching, every 5 minutes." in capsys.readouterr().err
 
 
 def test_a_plan_loads_nothing(dsn, command):

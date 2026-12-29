@@ -150,9 +150,14 @@ class Feed:
                 for t in self.client.sync.tables().data}
         return self._tables
 
-    def use_tables(self, tables: Dict[str, Table]) -> None:
-        """The listing another Feed read a moment ago, to spare the request."""
-        self._tables = dict(tables)
+    @property
+    def listed(self) -> Optional[Dict[str, Table]]:
+        """The tables if they were already asked for, without asking."""
+        return self._tables
+
+    def use_tables(self, tables: Optional[Dict[str, Table]]) -> None:
+        """The listing another Feed read earlier, to spare the request."""
+        self._tables = dict(tables) if tables is not None else None
 
     def refresh_tables(self) -> None:
         """Ask for the tables again next time: columns are added over time."""

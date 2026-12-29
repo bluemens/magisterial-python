@@ -6,8 +6,9 @@ WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
 COPY magisterial ./magisterial
 RUN pip install --no-cache-dir ".[sync]" && rm -rf /src/*
-RUN useradd --create-home sync
-USER sync
-WORKDIR /home/sync
+# Debian already has a user called sync.
+RUN useradd --create-home magisterial
+USER magisterial
+WORKDIR /home/magisterial
 ENV PYTHONUNBUFFERED=1
 ENTRYPOINT ["magisterial", "sync", "--watch", "--yes"]
