@@ -22,6 +22,8 @@ class Transfers:
         self,
         *,
         sport_path: Optional[str] = None,
+        sport: Optional[str] = None,
+        gender: Optional[str] = None,
         division: Optional[str] = None,
         season: Optional[str] = None,
         since: Union[str, datetime, None] = None,
@@ -31,7 +33,8 @@ class Transfers:
         """Every recorded school change across the platform, newest recorded
         first: one edge per move with both schools' team, school, division and
         conference, and the `person_id` behind ``persons.get``. No scope
-        required. `division` matches either school; `season` is the first
+        required. Scope it by `sport` (both genders unless `gender` is given) or
+        by `sport_path`; `division` matches either school; `season` is the first
         season at the destination. A transfer is not edited once recorded, so
         poll with `since` (inclusive, on `created_at`; a ``datetime`` or ISO
         string) and drop ids you already hold."""
@@ -43,6 +46,8 @@ class Transfers:
                 "/v1/transfers",
                 params={
                     "sport_path": sport_path,
+                    "sport": sport,
+                    "gender": gender,
                     "division": division,
                     "season": season,
                     "since": since_value,
@@ -64,6 +69,8 @@ class AsyncTransfers:
         self,
         *,
         sport_path: Optional[str] = None,
+        sport: Optional[str] = None,
+        gender: Optional[str] = None,
         division: Optional[str] = None,
         season: Optional[str] = None,
         since: Union[str, datetime, None] = None,
@@ -73,7 +80,8 @@ class AsyncTransfers:
         """Every recorded school change across the platform, newest recorded
         first: one edge per move with both schools' team, school, division and
         conference, and the `person_id` behind ``persons.get``. No scope
-        required. `division` matches either school; `season` is the first
+        required. Scope it by `sport` (both genders unless `gender` is given) or
+        by `sport_path`; `division` matches either school; `season` is the first
         season at the destination. A transfer is not edited once recorded, so
         poll with `since` (inclusive, on `created_at`; a ``datetime`` or ISO
         string) and drop ids you already hold."""
@@ -85,6 +93,8 @@ class AsyncTransfers:
                 "/v1/transfers",
                 params={
                     "sport_path": sport_path,
+                    "sport": sport,
+                    "gender": gender,
                     "division": division,
                     "season": season,
                     "since": since_value,

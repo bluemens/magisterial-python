@@ -186,11 +186,15 @@ class Players:
         self,
         player_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
     ) -> PlayerDetail:
-        """Full profile: identity, season stats, accolades, career."""
+        """Full profile: identity, season stats, accolades, career.
+
+        `sport`, `gender` and `division` are optional: left out, they are the
+        record's own. Given, a record outside them is a 404 that names the
+        scope it is in."""
         return self._client.get_model(
             f"/v1/players/{player_id}",
             PlayerDetail,
@@ -203,8 +207,8 @@ class Players:
         self,
         player_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
     ) -> PlayerSeasonsResponse:
         """Season-by-season stats and accolades only."""
@@ -221,8 +225,8 @@ class Players:
         self,
         player_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
         event: Optional[str] = None,
         course: Optional[str] = None,
@@ -400,11 +404,15 @@ class AsyncPlayers:
         self,
         player_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
     ) -> PlayerDetail:
-        """Full profile: identity, season stats, accolades, career."""
+        """Full profile: identity, season stats, accolades, career.
+
+        `sport`, `gender` and `division` are optional: left out, they are the
+        record's own. Given, a record outside them is a 404 that names the
+        scope it is in."""
         return await self._client.get_model(
             f"/v1/players/{player_id}",
             PlayerDetail,
@@ -417,8 +425,8 @@ class AsyncPlayers:
         self,
         player_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
     ) -> PlayerSeasonsResponse:
         """Season-by-season stats and accolades only."""
@@ -434,8 +442,8 @@ class AsyncPlayers:
         self,
         player_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
         event: Optional[str] = None,
         course: Optional[str] = None,

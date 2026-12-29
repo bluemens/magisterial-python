@@ -1,4 +1,4 @@
-# Recruit fit: score a soccer athlete against every program.
+# Recruit fit: score one athlete against every program in their sport.
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ class RecruitFit:
         """Programs in rank order for one athlete's answers. Takes no name or
         other identity. `fit` measures how a program recruits and whether it
         has room, not how good a player is. Pass `next_cursor` as `cursor` for
-        the next page. Soccer only; Developer Pro and up."""
+        the next page. Every sport; Developer Pro and up."""
         raw = self._client.request(
             "POST",
             "/v1/recruit/fit",

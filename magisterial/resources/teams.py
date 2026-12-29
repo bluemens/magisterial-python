@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from datetime import datetime
+from typing import Any, Awaitable, Callable, Optional
 
 from .._pagination import AsyncPage, SyncPage
 from ..types import (
+    FreshnessInfo,
     RosterEntry,
     RosterPage,
     TeamCoachesResponse,
@@ -15,6 +17,74 @@ from ..types import (
     TeamRankingsResponse,
     TeamSummary,
 )
+
+
+def _roster_page_fields(page: Any, parsed: RosterPage) -> None:
+    # What the listing is, beside its entries.
+    page.season_label = parsed.season_label
+    page.coverage = parsed.coverage
+    page.freshness = parsed.freshness
+    page.basis = parsed.basis
+    page.latest_season = parsed.latest_season
+    page.latest_season_count = parsed.latest_season_count
+    page.unidentified_count = parsed.unidentified_count
+    page.listed_at = parsed.listed_at
+
+
+class TeamRosterPage(SyncPage[RosterEntry]):
+    """One page of a team's roster. Besides the entries it carries ``basis``
+    ('listed': the athletes the roster source lists now; 'season': everyone
+    on the team at any point of the season), ``coverage`` (why the page is
+    populated or empty), ``freshness``, ``listed_at``, ``latest_season``,
+    ``latest_season_count`` and ``unidentified_count``."""
+
+    season_label: Optional[str]
+    coverage: Optional[str]
+    freshness: Optional[FreshnessInfo]
+    basis: Optional[str]
+    latest_season: Optional[str]
+    latest_season_count: Optional[int]
+    unidentified_count: Optional[int]
+    listed_at: Optional[datetime]
+
+    def __init__(self, parsed: RosterPage, fetch_next: Callable[[str], "TeamRosterPage"]) -> None:
+        super().__init__(
+            parsed.data,
+            parsed.next_cursor,
+            bool(parsed.has_more),
+            fetch_next,
+            season=parsed.season,
+            program_status=parsed.program_status,
+        )
+        _roster_page_fields(self, parsed)
+
+
+class AsyncTeamRosterPage(AsyncPage[RosterEntry]):
+    """One page of a team's roster. Besides the entries it carries ``basis``
+    ('listed': the athletes the roster source lists now; 'season': everyone
+    on the team at any point of the season), ``coverage`` (why the page is
+    populated or empty), ``freshness``, ``listed_at``, ``latest_season``,
+    ``latest_season_count`` and ``unidentified_count``."""
+
+    season_label: Optional[str]
+    coverage: Optional[str]
+    freshness: Optional[FreshnessInfo]
+    basis: Optional[str]
+    latest_season: Optional[str]
+    latest_season_count: Optional[int]
+    unidentified_count: Optional[int]
+    listed_at: Optional[datetime]
+
+    def __init__(self, parsed: RosterPage, fetch_next: Callable[[str], Awaitable["AsyncTeamRosterPage"]]) -> None:
+        super().__init__(
+            parsed.data,
+            parsed.next_cursor,
+            bool(parsed.has_more),
+            fetch_next,
+            season=parsed.season,
+            program_status=parsed.program_status,
+        )
+        _roster_page_fields(self, parsed)
 
 
 class Teams:
@@ -89,11 +159,15 @@ class Teams:
         self,
         team_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
     ) -> TeamDetail:
-        """One team plus its per-season records."""
+        """One team plus its per-season records.
+
+        `sport`, `gender` and `division` are optional: left out, they are the
+        record's own. Given, a record outside them is a 404 that names the
+        scope it is in."""
         return self._client.get_model(
             f"/v1/teams/{team_id}",
             TeamDetail,
@@ -106,8 +180,8 @@ class Teams:
         self,
         team_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
         season: Optional[str] = None,
         class_level: Optional[str] = None,
@@ -125,15 +199,20 @@ class Teams:
         home_country: Optional[str] = None,
         is_verified: Optional[bool] = None,
         membership_source: Optional[str] = None,
+        include_departed: Optional[bool] = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
-    ) -> SyncPage[RosterEntry]:
+    ) -> TeamRosterPage:
         """A team's roster for a season (identity fields only). Narrow it by
         name (`q`), position, class, jersey number, home state or country,
         claimed profiles (`is_verified`) and `membership_source` ('roster' or
-        'box_score')."""
+        'box_score').
 
-        def fetch(c: Optional[str]) -> SyncPage[RosterEntry]:
+        The current roster holds only the athletes its source lists now; pass
+        `include_departed=True` for everyone who was on the team at any point
+        of the season. The page's `basis` says which of the two it is."""
+
+        def fetch(c: Optional[str]) -> TeamRosterPage:
             raw = self._client.request(
                 "GET",
                 f"/v1/teams/{team_id}/roster",
@@ -157,19 +236,13 @@ class Teams:
                     "home_country": home_country,
                     "is_verified": is_verified,
                     "membership_source": membership_source,
+                    "include_departed": include_departed,
                     "limit": limit,
                     "cursor": c,
                 },
             )
             parsed = RosterPage.model_validate(raw)
-            return SyncPage(
-                parsed.data,
-                parsed.next_cursor,
-                parsed.has_more,
-                fetch,
-                season=parsed.season,
-                program_status=parsed.program_status,
-            )
+            return TeamRosterPage(parsed, fetch)
 
         return fetch(cursor)
 
@@ -177,8 +250,8 @@ class Teams:
         self,
         team_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
         season: Optional[str] = None,
         q: Optional[str] = None,
@@ -186,6 +259,8 @@ class Teams:
         is_head_coach: Optional[bool] = None,
         staff_category: Optional[str] = None,
         on_behalf_of: Optional[int] = None,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
     ) -> TeamCoachesResponse:
         """A team's coaching staff for a season (defaults to the most recent
         season on record). `q` matches the coach's name and `role` the title
@@ -193,6 +268,9 @@ class Teams:
         from the rest; `staff_category` (comma-separated: coach,
         program_staff, support_staff, not_staff, unclassified, unknown) keeps
         only those staff kinds, e.g. 'coach' for coaches only.
+
+        The whole staff comes back in one response unless `limit` is given;
+        then pass `next_cursor` as `cursor` for the rest.
 
         `on_behalf_of` (Enterprise): player id of a managed athlete who has
         authorized your account. Contact fields are then evaluated against
@@ -210,6 +288,8 @@ class Teams:
             is_head_coach=is_head_coach,
             staff_category=staff_category,
             on_behalf_of=on_behalf_of,
+            limit=limit,
+            cursor=cursor,
         )
 
 
@@ -217,7 +297,7 @@ class Teams:
         self,
         team_id: int,
         *,
-        sport: str,
+        sport: Optional[str] = None,
         division: Optional[str] = None,
         gender: Optional[str] = None,
         season: Optional[str] = None,
@@ -239,7 +319,7 @@ class Teams:
         self,
         team_id: int,
         *,
-        sport: str,
+        sport: Optional[str] = None,
         division: Optional[str] = None,
         gender: Optional[str] = None,
         season: Optional[str] = None,
@@ -330,11 +410,15 @@ class AsyncTeams:
         self,
         team_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
     ) -> TeamDetail:
-        """One team plus its per-season records."""
+        """One team plus its per-season records.
+
+        `sport`, `gender` and `division` are optional: left out, they are the
+        record's own. Given, a record outside them is a 404 that names the
+        scope it is in."""
         return await self._client.get_model(
             f"/v1/teams/{team_id}",
             TeamDetail,
@@ -347,8 +431,8 @@ class AsyncTeams:
         self,
         team_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
         season: Optional[str] = None,
         class_level: Optional[str] = None,
@@ -366,15 +450,20 @@ class AsyncTeams:
         home_country: Optional[str] = None,
         is_verified: Optional[bool] = None,
         membership_source: Optional[str] = None,
+        include_departed: Optional[bool] = None,
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
-    ) -> AsyncPage[RosterEntry]:
+    ) -> AsyncTeamRosterPage:
         """A team's roster for a season (identity fields only). Narrow it by
         name (`q`), position, class, jersey number, home state or country,
         claimed profiles (`is_verified`) and `membership_source` ('roster' or
-        'box_score')."""
+        'box_score').
 
-        async def fetch(c: Optional[str]) -> AsyncPage[RosterEntry]:
+        The current roster holds only the athletes its source lists now; pass
+        `include_departed=True` for everyone who was on the team at any point
+        of the season. The page's `basis` says which of the two it is."""
+
+        async def fetch(c: Optional[str]) -> AsyncTeamRosterPage:
             raw = await self._client.request(
                 "GET",
                 f"/v1/teams/{team_id}/roster",
@@ -398,19 +487,13 @@ class AsyncTeams:
                     "home_country": home_country,
                     "is_verified": is_verified,
                     "membership_source": membership_source,
+                    "include_departed": include_departed,
                     "limit": limit,
                     "cursor": c,
                 },
             )
             parsed = RosterPage.model_validate(raw)
-            return AsyncPage(
-                parsed.data,
-                parsed.next_cursor,
-                parsed.has_more,
-                fetch,
-                season=parsed.season,
-                program_status=parsed.program_status,
-            )
+            return AsyncTeamRosterPage(parsed, fetch)
 
         return await fetch(cursor)
 
@@ -418,8 +501,8 @@ class AsyncTeams:
         self,
         team_id: int,
         *,
-        sport: str,
-        division: str,
+        sport: Optional[str] = None,
+        division: Optional[str] = None,
         gender: Optional[str] = None,
         season: Optional[str] = None,
         q: Optional[str] = None,
@@ -427,6 +510,8 @@ class AsyncTeams:
         is_head_coach: Optional[bool] = None,
         staff_category: Optional[str] = None,
         on_behalf_of: Optional[int] = None,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
     ) -> TeamCoachesResponse:
         """A team's coaching staff for a season (defaults to the most recent
         season on record). `q` matches the coach's name and `role` the title
@@ -434,6 +519,9 @@ class AsyncTeams:
         from the rest; `staff_category` (comma-separated: coach,
         program_staff, support_staff, not_staff, unclassified, unknown) keeps
         only those staff kinds, e.g. 'coach' for coaches only.
+
+        The whole staff comes back in one response unless `limit` is given;
+        then pass `next_cursor` as `cursor` for the rest.
 
         `on_behalf_of` (Enterprise): player id of a managed athlete who has
         authorized your account. Contact fields are then evaluated against
@@ -451,13 +539,15 @@ class AsyncTeams:
             is_head_coach=is_head_coach,
             staff_category=staff_category,
             on_behalf_of=on_behalf_of,
+            limit=limit,
+            cursor=cursor,
         )
 
     async def postseason(
         self,
         team_id: int,
         *,
-        sport: str,
+        sport: Optional[str] = None,
         division: Optional[str] = None,
         gender: Optional[str] = None,
         season: Optional[str] = None,
@@ -479,7 +569,7 @@ class AsyncTeams:
         self,
         team_id: int,
         *,
-        sport: str,
+        sport: Optional[str] = None,
         division: Optional[str] = None,
         gender: Optional[str] = None,
         season: Optional[str] = None,

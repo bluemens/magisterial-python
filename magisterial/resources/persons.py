@@ -12,9 +12,11 @@ class Persons:
         self._client = client
 
     def get(
-        self, person_id: int, *, sport: str, gender: Optional[str] = None
+        self, person_id: int, *, sport: Optional[str] = None, gender: Optional[str] = None
     ) -> PlayerDetail:
-        """A person's career across every program/division in one sport."""
+        """A person's career across every program and division in one sport:
+        `sport`, or the sport of their most recent season when it is left
+        out."""
         return self._client.get_model(
             f"/v1/persons/{person_id}", PlayerDetail, sport=sport, gender=gender
         )
@@ -31,9 +33,11 @@ class AsyncPersons:
         self._client = client
 
     async def get(
-        self, person_id: int, *, sport: str, gender: Optional[str] = None
+        self, person_id: int, *, sport: Optional[str] = None, gender: Optional[str] = None
     ) -> PlayerDetail:
-        """A person's career across every program/division in one sport."""
+        """A person's career across every program and division in one sport:
+        `sport`, or the sport of their most recent season when it is left
+        out."""
         return await self._client.get_model(
             f"/v1/persons/{person_id}", PlayerDetail, sport=sport, gender=gender
         )

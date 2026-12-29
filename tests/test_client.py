@@ -95,7 +95,7 @@ def test_402_maps_to_billing_error():
         )
     )
     with pytest.raises(BillingError):
-        client.portal.list(sport="soccer", division="D1")
+        client.portal_supply.list(sport="soccer", division="D1")
 
 
 def test_404_maps_to_not_found():
